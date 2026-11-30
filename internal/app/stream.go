@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strings"
 )
 
 func (a *App) publicAssetContent(w http.ResponseWriter, r *http.Request) {
@@ -41,8 +42,15 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	}
 
 	if r.URL.Query().Get("thumbnail") == "1" {
-		a.serveThumbnail(w, r, client, driveFileID, version, thumbnailLink, admin)
-		return
+		if a.serveThumbnail(w, r, client, driveFileID, version, thumbnailLink, admin) {
+			return
+		}
+		// Some image files do not expose a Drive thumbnailLink. Preserve the
+		// previous behavior by streaming the original image instead of 404.
+		if !strings.HasPrefix(mimeType, "image/") {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	target := driveAPIBase + "/files/" + url.PathEscape(driveFileID) + "?alt=media&supportsAllDrives=true"
 	a.perf.active.Add(1)

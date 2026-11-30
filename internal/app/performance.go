@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,8 @@ import (
 const thumbnailBudget = 32 << 20
 const thumbnailMaxSize = 1 << 20
 const thumbnailTTL = 24 * time.Hour
+
+var errThumbnailUnavailable = errors.New("Google Drive does not provide a thumbnail")
 
 type performanceStats struct {
 	upstreamMillis, upstreamRequests, mediaRequests, bytes, errors, rateLimits, tokenRefreshes, cacheHits, cacheMisses atomic.Uint64
@@ -119,7 +122,7 @@ func (a *App) fetchThumbnail(ctx context.Context, client *http.Client, id, hint 
 			hint=safeThumbnailURL(f.ThumbnailLink)
 		}
 		hint=safeThumbnailURL(hint)
-		if hint=="" {return thumbEntry{},fmt.Errorf("thumbnail unavailable")}
+		if hint=="" {return thumbEntry{},errThumbnailUnavailable}
 		req,err:=http.NewRequestWithContext(ctx,http.MethodGet,hint,nil)
 		if err!=nil{return thumbEntry{},err}
 		resp,err:=a.measuredDo(client,req)
@@ -136,7 +139,7 @@ func (a *App) fetchThumbnail(ctx context.Context, client *http.Client, id, hint 
 	return thumbEntry{},fmt.Errorf("thumbnail unavailable")
 }
 
-func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.Client,id,version,hint string,admin bool) {
+func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.Client,id,version,hint string,admin bool) bool {
 	key:=fmt.Sprintf("%p:%s:%s",client,id,version)
 	e,ok:=a.thumbs.get(key)
 	if ok {a.perf.cacheHits.Add(1)} else {
@@ -161,7 +164,7 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 		select {
 		case <-r.Context().Done():return
 		case result:=<-ch:
-			if result.Err!=nil {http.NotFound(w,r);return}
+			if result.Err!=nil {if errors.Is(result.Err,errThumbnailUnavailable) {return false};http.NotFound(w,r);return true}
 			e=result.Val.(thumbEntry)
 		}
 	}
@@ -174,6 +177,7 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 	if !admin && r.Header.Get("If-None-Match")==etag {w.WriteHeader(http.StatusNotModified);return}
 	w.Header().Set("Content-Length",fmt.Sprint(len(e.data)))
 	if r.Method!=http.MethodHead {n,_:=w.Write(e.data);a.perf.bytes.Add(uint64(n))}
+	return true
 }
 
 func pageParams(r *http.Request, fallback int)(int,int){
