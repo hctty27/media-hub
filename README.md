@@ -188,3 +188,7 @@ docker compose exec -T postgres pg_dump -U mediahub mediahub > "backups/mediahub
 - Drive 同步由管理员手动触发；没有定时同步和变更通知。
 - 视频播放由应用服务器代理 Drive 流量，服务器出口带宽、Drive API 配额和 Google 下载限制会影响体验。高访问量时应增加 CDN / R2 缓存层。
 - 当前不转码、不压缩原始媒体。
+
+## 性能优化
+
+复用 Google Drive OAuth 客户端和连接池，刷新令牌加密持久化；缩略图使用 32 MiB 有界内存 LRU 缓存（24 小时有效期，单条最多 1 MiB），短期缩略图链接失败后重新获取。原文件仍以 HTTP Range 流式读取，不落盘。公开列表每页 24 条，后台每页 30 条，详情分批展示，视频默认不预加载。后台提供进程级性能计数。

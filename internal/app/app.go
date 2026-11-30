@@ -29,6 +29,11 @@ type App struct {
 	mux           *http.ServeMux
 	syncMu        sync.RWMutex
 	syncState     SyncState
+	driveMu sync.Mutex
+	driveHTTP *http.Client
+	driveGeneration uint64
+	perf performanceStats
+	thumbs thumbnailCache
 	loginMu       sync.Mutex
 	loginAttempts map[string][]time.Time
 }
@@ -84,6 +89,7 @@ func (a *App) routes() {
 	a.mux.Handle("GET /api/admin/me", a.requireAdmin(http.HandlerFunc(a.adminMe)))
 	a.mux.Handle("GET /api/admin/resources", a.requireAdmin(http.HandlerFunc(a.adminResources)))
 	a.mux.Handle("PATCH /api/admin/resources/{id}", a.requireAdmin(http.HandlerFunc(a.adminUpdateResource)))
+	a.mux.Handle("GET /api/admin/performance", a.requireAdmin(http.HandlerFunc(a.adminPerformance)))
 	a.mux.Handle("GET /api/admin/drive/status", a.requireAdmin(http.HandlerFunc(a.adminDriveStatus)))
 	a.mux.Handle("GET /api/admin/drive/connect", a.requireAdmin(http.HandlerFunc(a.adminDriveConnect)))
 	a.mux.Handle("GET /api/admin/drive/callback", a.requireAdmin(http.HandlerFunc(a.adminDriveCallback)))

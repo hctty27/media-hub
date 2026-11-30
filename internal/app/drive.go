@@ -105,7 +105,7 @@ func (a *App) decrypt(ciphertext []byte) ([]byte, error) {
 	return gcm.Open(nil, nonce, ciphertext[gcm.NonceSize():], nil)
 }
 
-func (a *App) saveDriveToken(ctx context.Context, token *oauth2.Token) error {
+func (a *App) storeDriveToken(ctx context.Context, token *oauth2.Token) error {
 	raw, err := json.Marshal(token)
 	if err != nil {
 		return err
@@ -138,14 +138,29 @@ func (a *App) loadDriveToken(ctx context.Context) (*oauth2.Token, error) {
 }
 
 func (a *App) driveClient(ctx context.Context) (*http.Client, error) {
+	a.driveMu.Lock()
+	defer a.driveMu.Unlock()
 	if a.cfg.GoogleClientID == "" {
 		return nil, fmt.Errorf("Google OAuth is not configured")
+	}
+	if a.driveHTTP != nil {
+		return a.driveHTTP, nil
 	}
 	token, err := a.loadDriveToken(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("Google Drive is not connected")
 	}
-	client := a.oauthConfig().Client(ctx, token)
+	// Token refresh must not inherit the lifetime of the first media request.
+	refreshContext := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: 20 * time.Second})
+	source := &persistingTokenSource{
+		app: a, source: a.oauthConfig().TokenSource(refreshContext, token),
+		last: *token, generation: a.driveGeneration,
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConns = 64
+	transport.MaxIdleConnsPerHost = 16
+	transport.ResponseHeaderTimeout = 30 * time.Second
+	client := &http.Client{Transport: &oauth2.Transport{Source: source, Base: transport}}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		host := strings.ToLower(req.URL.Hostname())
 		port := req.URL.Port()
@@ -164,7 +179,31 @@ func (a *App) driveClient(ctx context.Context) (*http.Client, error) {
 		}
 		return nil
 	}
+	a.driveHTTP = client
 	return client, nil
+}
+
+func (a *App) saveDriveToken(ctx context.Context, token *oauth2.Token) error {
+	a.driveMu.Lock()
+	defer a.driveMu.Unlock()
+	if err := a.storeDriveToken(ctx, token); err != nil {
+		return err
+	}
+	a.resetDriveClientLocked()
+	return nil
+}
+
+// Caller holds driveMu. In-flight requests may finish, but stale token sources
+// cannot persist credentials or seed cache entries for a new connection.
+func (a *App) resetDriveClientLocked() {
+	a.driveGeneration++
+	if a.driveHTTP != nil {
+		if t, ok := a.driveHTTP.Transport.(*oauth2.Transport); ok {
+			if base, ok := t.Base.(*http.Transport); ok { base.CloseIdleConnections() }
+		}
+	}
+	a.driveHTTP = nil
+	a.thumbs.clear()
 }
 
 func (a *App) rootFolderID(ctx context.Context) (string, error) {
