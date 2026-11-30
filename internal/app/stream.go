@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"strings"
-	"time"
 )
 
 func (a *App) publicAssetContent(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +45,6 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 		return
 	}
 	target := driveAPIBase + "/files/" + url.PathEscape(driveFileID) + "?alt=media&supportsAllDrives=true"
-	isThumbnail := false
 	a.perf.active.Add(1)
 	defer a.perf.active.Add(-1)
 	a.perf.mediaRequests.Add(1)
@@ -57,21 +54,15 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 		writeError(w, http.StatusInternalServerError, "could not prepare media request")
 		return
 	}
-	if !isThumbnail && r.Header.Get("Range") != "" {
+	if r.Header.Get("Range") != "" {
 		req.Header.Set("Range", r.Header.Get("Range"))
 	}
-	started := time.Now()
-	resp, err := client.Do(req)
-	a.perf.upstreamMillis.Add(uint64(time.Since(started).Milliseconds()))
-	a.perf.upstreamRequests.Add(1)
+	resp, err := a.measuredDo(client, req)
 	if err != nil {
-		a.perf.errors.Add(1)
 		writeError(w, http.StatusBadGateway, "Google Drive media request failed")
 		return
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == 429 { a.perf.rateLimits.Add(1) }
-	if resp.StatusCode >= 400 { a.perf.errors.Add(1) }
 	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
 		if value := resp.Header.Get("Content-Range"); value != "" {
 			w.Header().Set("Content-Range", value)
@@ -95,9 +86,6 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	}
 	if w.Header().Get("Content-Type") == "" {
 		contentType := mimeType
-		if isThumbnail {
-			contentType = "image/jpeg"
-		}
 		if contentType == "" {
 			contentType = mime.TypeByExtension(filepath.Ext(name))
 		}

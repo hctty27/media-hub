@@ -154,7 +154,7 @@
       }
       if (asset.mime_type.startsWith("image/")) {
         const thumb = asset.thumbnail_url || asset.content_url;
-        return `<article class="media-item"><img loading="lazy" src="${esc(thumb)}" data-full="${esc(asset.content_url)}" data-caption="${esc(asset.name)}" alt="${esc(asset.name)}"><div class="media-caption">${esc(asset.name)} · ${fmtSize(asset.size_bytes)}</div></article>`;
+        return `<article class="media-item"><img loading="lazy" decoding="async" src="${esc(thumb)}" data-full="${esc(asset.content_url)}" data-caption="${esc(asset.name)}" alt="${esc(asset.name)}"><div class="media-caption">${esc(asset.name)} · ${fmtSize(asset.size_bytes)}</div></article>`;
       }
       return "";
     }).join("");
@@ -163,7 +163,7 @@
         <button class="detail-back" id="back-button">← 返回资源列表</button>
         <div class="detail-layout">
           <div>
-            <div class="detail-cover">${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="${esc(item.title)}">` : `<div class="cover-placeholder" style="height:250px">✳</div>`}</div>
+            <div class="detail-cover">${item.cover_url ? `<img decoding="async" fetchpriority="high" src="${esc(item.cover_url)}" alt="${esc(item.title)}">` : `<div class="cover-placeholder" style="height:250px">✳</div>`}</div>
             <section class="section">
               ${sectionHead("资源内容", `${item.assets.length} FILES · ${videos.length} VIDEOS · ${images.length} IMAGES`)}
               <div class="media-grid" id="detail-media">${renderAssets(item.assets.slice(0,24)) || `<div class="empty">该资源暂时没有可展示的媒体文件</div>`}</div>${item.assets.length>24?`<button class="btn" id="more-media">加载更多</button>`:""}

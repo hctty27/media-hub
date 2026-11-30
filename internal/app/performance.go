@@ -2,6 +2,7 @@ package app
 
 import (
 	"container/list"
+	"crypto/sha256"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -143,6 +144,12 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 		ch:=a.thumbs.group.DoChan(key,func()(any,error){
 			if e,ok:=a.thumbs.get(key);ok{return e,nil}
 			ctx,cancel:=context.WithTimeout(context.Background(),20*time.Second);defer cancel()
+			select {
+			case a.thumbnailSlots <- struct{}{}:
+				defer func(){<-a.thumbnailSlots}()
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
 			e,err:=a.fetchThumbnail(ctx,client,id,hint)
 			if err!=nil{return nil,err}
 			e.key=key
@@ -162,6 +169,9 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 	// Always recheck publication on the server; do not cache admin or revoked media at shared proxies.
 	w.Header().Set("Cache-Control","private, no-cache")
 	if admin {w.Header().Set("Cache-Control","private, no-store")}
+	etag:=fmt.Sprintf("\"%x\"",sha256.Sum256(e.data))
+	w.Header().Set("ETag",etag)
+	if !admin && r.Header.Get("If-None-Match")==etag {w.WriteHeader(http.StatusNotModified);return}
 	w.Header().Set("Content-Length",fmt.Sprint(len(e.data)))
 	if r.Method!=http.MethodHead {n,_:=w.Write(e.data);a.perf.bytes.Add(uint64(n))}
 }

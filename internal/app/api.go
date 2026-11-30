@@ -93,7 +93,7 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 	if kind != "image" && kind != "video" { kind = "" }
 	sql := fmt.Sprintf(`
 		SELECT %s
-		FROM resources r
+		FROM resources r `+resourceStatsJoin+`
 		WHERE r.published=true
 		  AND ($1='' OR r.category=$1)
 		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%')
@@ -119,12 +119,12 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 	if err := rows.Err(); err != nil { writeError(w, http.StatusInternalServerError, "could not read resources"); return }
 	rows.Close()
 	var total int
-	_ = a.db.QueryRow(r.Context(), `
+	if err := a.db.QueryRow(r.Context(), `
 		SELECT COUNT(*) FROM resources r
 		WHERE published=true AND ($1='' OR category=$1)
 		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%')
 	  AND ($3='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $3||'/%'))
-	`, category, query, kind).Scan(&total)
+	`, category, query, kind).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
 }
 
@@ -136,9 +136,16 @@ const resourceSelectColumns = `
 		ORDER BY CASE WHEN a.mime_type LIKE 'image/%' THEN 0 ELSE 1 END, a.sort_order, a.created_at
 		LIMIT 1
 	)) AS cover_id,
-	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id) AS asset_count,
-	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE 'image/%') AS image_count,
-	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE 'video/%') AS video_count
+	stats.asset_count, stats.image_count, stats.video_count
+`
+
+const resourceStatsJoin = `
+	CROSS JOIN LATERAL (
+		SELECT COUNT(*)::int AS asset_count,
+		       (COUNT(*) FILTER (WHERE a.mime_type LIKE 'image/%'))::int AS image_count,
+		       (COUNT(*) FILTER (WHERE a.mime_type LIKE 'video/%'))::int AS video_count
+		FROM assets a WHERE a.resource_id=r.id
+	) stats
 `
 
 type rowScanner interface {
@@ -164,7 +171,7 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 	_, _ = a.db.Exec(r.Context(), `UPDATE resources SET views=views+1 WHERE slug=$1 AND published=true`, slug)
 	row := a.db.QueryRow(r.Context(), `
 		SELECT `+resourceSelectColumns+`
-		FROM resources r WHERE r.slug=$1 AND r.published=true
+		FROM resources r `+resourceStatsJoin+` WHERE r.slug=$1 AND r.published=true
 	`, slug)
 	card, err := scanResourceCard(row)
 	if err != nil {
@@ -203,7 +210,7 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	rows, err := a.db.Query(r.Context(), `
 		SELECT `+resourceSelectColumns+`, r.published
-		FROM resources r
+		FROM resources r `+resourceStatsJoin+`
 		WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%')
 		ORDER BY r.updated_at DESC, r.id
 		LIMIT $2 OFFSET $3
