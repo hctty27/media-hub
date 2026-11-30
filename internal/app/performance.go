@@ -174,7 +174,7 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 	if admin {w.Header().Set("Cache-Control","private, no-store")}
 	etag:=fmt.Sprintf("\"%x\"",sha256.Sum256(e.data))
 	w.Header().Set("ETag",etag)
-	if !admin && r.Header.Get("If-None-Match")==etag {w.WriteHeader(http.StatusNotModified);return}
+	if !admin && r.Header.Get("If-None-Match")==etag {w.WriteHeader(http.StatusNotModified);return true}
 	w.Header().Set("Content-Length",fmt.Sprint(len(e.data)))
 	if r.Method!=http.MethodHead {n,_:=w.Write(e.data);a.perf.bytes.Add(uint64(n))}
 	return true
