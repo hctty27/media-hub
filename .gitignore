@@ -1,5 +1,7 @@
 /.env
 /data/
+/backups/
+/logs/
 /dist/
 /tmp/
 *.log

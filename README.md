@@ -16,6 +16,24 @@
 - 图片原图代理、视频 Range 请求代理、公开资源详情 SEO 标题、robots.txt 和 sitemap.xml。
 - Docker Compose、健康检查、CI 和仅手动触发的 GHCR Release 工作流。
 
+## 项目目录与数据持久化
+
+项目运行数据统一放在项目目录下，便于检查、备份和迁移：
+
+```text
+media-hub/
+├── compose.yaml
+├── .env
+├── data/
+│   └── postgres/    # PostgreSQL 持久化数据
+├── backups/         # 数据库备份文件
+└── logs/            # 可选的本地日志目录
+```
+
+PostgreSQL 使用 Compose 相对路径绑定挂载 `./data/postgres:/var/lib/postgresql`。相对路径以 `compose.yaml` 所在目录为基准。数据库容器重建后，数据仍保留在项目目录的 `data/postgres` 中。
+
+`data/`、`backups/`、`logs/` 和 `.env` 均已加入 Git 忽略规则，不会随正常 Git 提交上传。
+
 ## 本地启动
 
 要求：Go 1.23+、Docker Compose v2（如果使用容器部署）。
@@ -27,16 +45,20 @@ openssl rand -base64 24 # ADMIN_PASSWORD
 openssl rand -hex 32    # APP_ENCRYPTION_KEY
 ```
 
-把三个独立值分别填入 `.env`，不要重复使用同一个值：
+把三个独立值分别填入 `.env`，不要重复使用同一个值。然后创建项目数据目录：
 
 ```bash
+mkdir -p data/postgres backups logs
 chmod 600 .env
+chmod 700 backups
 docker compose up -d --build
 docker compose ps
 docker compose logs -f app
 ```
 
 默认本机地址：`http://127.0.0.1:8088`。初次部署默认只绑定回环地址，建议通过 Nginx / Caddy / Cloudflare Tunnel 提供 HTTPS。若直接在本地 HTTP 调试，把 `COOKIE_SECURE=false`；公网 HTTPS 必须保持 `COOKIE_SECURE=true`。
+
+**重要：** 不要删除 `data/postgres`。它是数据库的真实数据目录。迁移或恢复前先停止服务并做好备份。
 
 ## Google Drive 配置
 
@@ -88,7 +110,7 @@ docker compose ps
 docker compose logs -f app
 git pull --ff-only origin main
 docker compose up -d --build
-docker compose exec -T postgres pg_dump -U mediahub mediahub > mediahub.sql
+docker compose exec -T postgres pg_dump -U mediahub mediahub > "backups/mediahub-$(date +%F-%H%M%S).sql"
 ```
 
 **重要：** `APP_ENCRYPTION_KEY` 必须和数据库中的加密 OAuth Token 一起备份。丢失该密钥后，已保存的 Drive Refresh Token 无法解密，需要重新授权。不要提交 `.env`、数据库备份或 OAuth 凭据到 Git。
