@@ -76,10 +76,10 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 	case "title":
 		order = "r.title ASC"
 	}
-	limit := 48
+	limit := 24
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		if n, err := fmt.Sscanf(raw, "%d", &limit); err != nil || n != 1 || limit < 1 || limit > 100 {
-			limit = 48
+			limit = 24
 		}
 	}
 	offset := 0
@@ -89,16 +89,19 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 			offset = 0
 		}
 	}
+	kind := r.URL.Query().Get("kind")
+	if kind != "image" && kind != "video" { kind = "" }
 	sql := fmt.Sprintf(`
 		SELECT %s
-		FROM resources r
+		FROM resources r %s
 		WHERE r.published=true
 		  AND ($1='' OR r.category=$1)
 		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%')
-		ORDER BY %s
+		  AND ($5='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $5||'/%%'))
+		ORDER BY %s, r.id
 		LIMIT $3 OFFSET $4
-	`, resourceSelectColumns, order)
-	rows, err := a.db.Query(r.Context(), sql, category, query, limit, offset)
+	`, resourceSelectColumns, resourceStatsJoin, order)
+	rows, err := a.db.Query(r.Context(), sql, category, query, limit, offset, kind)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load resources")
 		return
@@ -113,12 +116,15 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, item)
 	}
+	if err := rows.Err(); err != nil { writeError(w, http.StatusInternalServerError, "could not read resources"); return }
+	rows.Close()
 	var total int
-	_ = a.db.QueryRow(r.Context(), `
-		SELECT COUNT(*) FROM resources
+	if err := a.db.QueryRow(r.Context(), `
+		SELECT COUNT(*) FROM resources r
 		WHERE published=true AND ($1='' OR category=$1)
 		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%')
-	`, category, query).Scan(&total)
+	  AND ($3='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $3||'/%'))
+	`, category, query, kind).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
 }
 
@@ -130,9 +136,16 @@ const resourceSelectColumns = `
 		ORDER BY CASE WHEN a.mime_type LIKE 'image/%' THEN 0 ELSE 1 END, a.sort_order, a.created_at
 		LIMIT 1
 	)) AS cover_id,
-	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id) AS asset_count,
-	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE 'image/%') AS image_count,
-	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE 'video/%') AS video_count
+	stats.asset_count, stats.image_count, stats.video_count
+`
+
+const resourceStatsJoin = `
+	CROSS JOIN LATERAL (
+		SELECT COUNT(*)::int AS asset_count,
+		       (COUNT(*) FILTER (WHERE a.mime_type LIKE 'image/%'))::int AS image_count,
+		       (COUNT(*) FILTER (WHERE a.mime_type LIKE 'video/%'))::int AS video_count
+		FROM assets a WHERE a.resource_id=r.id
+	) stats
 `
 
 type rowScanner interface {
@@ -158,7 +171,7 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 	_, _ = a.db.Exec(r.Context(), `UPDATE resources SET views=views+1 WHERE slug=$1 AND published=true`, slug)
 	row := a.db.QueryRow(r.Context(), `
 		SELECT `+resourceSelectColumns+`
-		FROM resources r WHERE r.slug=$1 AND r.published=true
+		FROM resources r `+resourceStatsJoin+` WHERE r.slug=$1 AND r.published=true
 	`, slug)
 	card, err := scanResourceCard(row)
 	if err != nil {
@@ -193,12 +206,15 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
+	limit, offset := pageParams(r, 30)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	rows, err := a.db.Query(r.Context(), `
 		SELECT `+resourceSelectColumns+`, r.published
-		FROM resources r
-		ORDER BY r.updated_at DESC
-		LIMIT 500
-	`)
+		FROM resources r `+resourceStatsJoin+`
+		WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%')
+		ORDER BY r.updated_at DESC, r.id
+		LIMIT $2 OFFSET $3
+	`, q, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load admin resources")
 		return
@@ -221,7 +237,11 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, item)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	if err := rows.Err(); err != nil { writeError(w, http.StatusInternalServerError, "could not read admin resources"); return }
+	rows.Close()
+	var total int
+	if err := a.db.QueryRow(r.Context(), `SELECT COUNT(*) FROM resources WHERE ($1='' OR title ILIKE '%'||$1||'%' OR category ILIKE '%'||$1||'%')`, q).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit":limit, "offset":offset})
 }
 
 func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
@@ -322,11 +342,14 @@ func (a *App) adminDriveCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) adminDriveDisconnect(w http.ResponseWriter, r *http.Request) {
+	a.driveMu.Lock()
+	defer a.driveMu.Unlock()
 	_, err := a.db.Exec(r.Context(), `DELETE FROM drive_credentials WHERE id=1`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not disconnect Google Drive")
 		return
 	}
+	a.resetDriveClientLocked()
 	writeJSON(w, http.StatusOK, map[string]any{"connected": false})
 }
 

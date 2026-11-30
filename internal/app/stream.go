@@ -20,16 +20,16 @@ func (a *App) adminAssetContent(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	assetID := r.PathValue("id")
-	var driveFileID, mimeType, thumbnailLink, name string
+	var driveFileID, mimeType, thumbnailLink, name, version string
 	query := `
-		SELECT a.drive_file_id, a.mime_type, COALESCE(a.thumbnail_link,''), a.name
+		SELECT a.drive_file_id, a.mime_type, COALESCE(a.thumbnail_link,''), a.name, COALESCE(a.modified_time::text,'')
 		FROM assets a JOIN resources res ON res.id=a.resource_id
 		WHERE a.id=$1::uuid
 	`
 	if !admin {
 		query += ` AND res.published=true`
 	}
-	err := a.db.QueryRow(r.Context(), query, assetID).Scan(&driveFileID, &mimeType, &thumbnailLink, &name)
+	err := a.db.QueryRow(r.Context(), query, assetID).Scan(&driveFileID, &mimeType, &thumbnailLink, &name, &version)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -41,24 +41,31 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 		return
 	}
 
-	target := driveAPIBase + "/files/" + url.PathEscape(driveFileID) + "?alt=media&supportsAllDrives=true"
-	isThumbnail := r.URL.Query().Get("thumbnail") == "1"
-	if isThumbnail && thumbnailLink != "" {
-		target = thumbnailLink
-	} else if isThumbnail && strings.HasPrefix(mimeType, "video/") {
-		http.NotFound(w, r)
-		return
+	if r.URL.Query().Get("thumbnail") == "1" {
+		if a.serveThumbnail(w, r, client, driveFileID, version, thumbnailLink, admin) {
+			return
+		}
+		// Some image files do not expose a Drive thumbnailLink. Preserve the
+		// previous behavior by streaming the original image instead of 404.
+		if !strings.HasPrefix(mimeType, "image/") {
+			http.NotFound(w, r)
+			return
+		}
 	}
+	target := driveAPIBase + "/files/" + url.PathEscape(driveFileID) + "?alt=media&supportsAllDrives=true"
+	a.perf.active.Add(1)
+	defer a.perf.active.Add(-1)
+	a.perf.mediaRequests.Add(1)
 
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not prepare media request")
 		return
 	}
-	if !isThumbnail && r.Header.Get("Range") != "" {
+	if r.Header.Get("Range") != "" {
 		req.Header.Set("Range", r.Header.Get("Range"))
 	}
-	resp, err := client.Do(req)
+	resp, err := a.measuredDo(client, req)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "Google Drive media request failed")
 		return
@@ -87,9 +94,6 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	}
 	if w.Header().Get("Content-Type") == "" {
 		contentType := mimeType
-		if isThumbnail {
-			contentType = "image/jpeg"
-		}
 		if contentType == "" {
 			contentType = mime.TypeByExtension(filepath.Ext(name))
 		}
@@ -101,7 +105,7 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	if admin {
 		w.Header().Set("Cache-Control", "private, no-store")
 	} else {
-		w.Header().Set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
+		w.Header().Set("Cache-Control", "private, no-cache")
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if resp.StatusCode == http.StatusPartialContent {
@@ -109,5 +113,8 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	} else {
 		w.WriteHeader(http.StatusOK)
 	}
-	_, _ = io.Copy(w, resp.Body)
+	if r.Method == http.MethodHead { return }
+	n, err := io.Copy(w, resp.Body)
+	a.perf.bytes.Add(uint64(n))
+	if err != nil && r.Context().Err() == nil { a.perf.errors.Add(1) }
 }

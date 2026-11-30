@@ -1,7 +1,7 @@
 (() => {
   const app = document.getElementById("app");
   const lightbox = document.getElementById("lightbox");
-  const state = { page: "home", query: "", category: "", sort: "new", categories: [], admin: false, syncTimer: null };
+  const state = { page: "home", query: "", category: "", sort: "new", categories: [], admin: false, syncTimer: null, offset: 0, adminOffset: 0, adminQuery: "" };
   const $ = (selector, root = document) => root.querySelector(selector);
   const esc = (value = "") => String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   const fmt = value => {
@@ -28,7 +28,7 @@
   };
   const assetKind = item => item.video_count > 0 && item.image_count > 0 ? "图文视频" : item.video_count > 0 ? "视频合集" : "图片合集";
   const cover = item => item.cover_url
-    ? `<img loading="lazy" src="${esc(item.cover_url)}" alt="${esc(item.title)}">`
+    ? `<img loading="lazy" decoding="async" src="${esc(item.cover_url)}" alt="${esc(item.title)}">`
     : `<div class="cover-placeholder">✳</div>`;
   const card = item => `
     <article class="resource-card" data-open="${esc(item.slug)}">
@@ -68,12 +68,19 @@
     if (params.category) q.set("category", params.category);
     if (params.q) q.set("q", params.q);
     if (params.sort) q.set("sort", params.sort);
-    q.set("limit", "48");
+    q.set("limit", String(params.limit || 24));
+    q.set("offset", String(params.offset || 0));
+    if (params.kind) q.set("kind", params.kind);
     return api("/api/public/resources?" + q.toString());
   };
+  const pager = (result, id) => {
+    const offset = result.offset || 0, limit = result.limit || 24, total = result.total || 0;
+    return `<div class="button-row" style="justify-content:center;margin:20px 0"><button class="btn" data-page="${id}" data-offset="${Math.max(0,offset-limit)}" ${offset===0?"disabled":""}>上一页</button><span class="muted">${total ? offset+1 : 0}–${Math.min(offset+limit,total)} / ${total}</span><button class="btn" data-page="${id}" data-offset="${offset+limit}" ${offset+limit>=total?"disabled":""}>下一页</button></div>`;
+  };
+  const bindPager = (id, callback) => document.querySelectorAll('[data-page="'+id+'"]').forEach(btn => btn.addEventListener("click", () => callback(Number(btn.dataset.offset))));
   const renderHome = async () => {
     state.page = "home";
-    const result = await loadResources({ q: state.query, sort: "new" });
+    const result = await loadResources({ q: state.query, sort: "new", limit: 24 });
     const items = result.items || [];
     const featured = items.filter(x => x.featured);
     const hero = featured[0] || items[0];
@@ -83,7 +90,7 @@
     app.innerHTML = shell(`
       <main class="container">
         <section class="hero">
-          ${hero?.cover_url ? `<img class="hero-image" src="${esc(hero.cover_url)}" alt="">` : ""}
+          ${hero?.cover_url ? `<img class="hero-image" fetchpriority="high" decoding="async" src="${esc(hero.cover_url)}" alt="">` : ""}
           <div class="hero-content">
             <div class="eyebrow">A WORLD OF VISUAL STORIES</div>
             <h1>发现值得收藏的<br>每一个瞬间。</h1>
@@ -105,7 +112,7 @@
   };
   const renderBrowse = async type => {
     state.page = type;
-    const result = await loadResources({ q: state.query, category: state.category, sort: state.sort });
+    const result = await loadResources({ q: state.query, category: state.category, sort: state.sort, kind: type === "videos" ? "video" : "image", offset: state.offset });
     const items = (result.items || []).filter(x => type === "videos" ? x.video_count > 0 : x.image_count > 0);
     app.innerHTML = shell(`
       <main class="container">
@@ -114,23 +121,25 @@
           <div class="category-row" style="margin:0">${["全部", ...state.categories].map(c=>`<button class="chip ${(state.category === c || (!state.category && c === "全部")) ? "active" : ""}" data-category="${c === "全部" ? "" : esc(c)}">${esc(c)}</button>`).join("")}</div>
           <select class="select" id="sort-select"><option value="new">最新发布</option><option value="popular">最多浏览</option><option value="oldest">最早发布</option><option value="title">标题排序</option></select>
         </div>
-        <div class="section-head"><span class="result-count">${items.length} 条资源</span></div>
-        <div class="resource-grid">${items.map(card).join("") || `<div class="empty">没有找到匹配的资源</div>`}</div>
+        <div class="section-head"><span class="result-count">${result.total || 0} 条资源</span></div>
+        <div class="resource-grid">${items.map(card).join("") || `<div class="empty">没有找到匹配的资源</div>`}</div>${pager(result,"browse")}
       </main>`, type);
+    bindPager("browse", n=>{state.offset=n;renderBrowse(type);});
     $("#sort-select").value = state.sort;
     bindCommon();
-    $("#sort-select")?.addEventListener("change", e => { state.sort = e.target.value; renderBrowse(type); });
+    $("#sort-select")?.addEventListener("change", e => { state.sort = e.target.value; state.offset=0; renderBrowse(type); });
   };
   const renderSearch = async () => {
     state.page = "search";
-    const result = await loadResources({ q: state.query, sort: state.sort });
+    const result = await loadResources({ q: state.query, sort: state.sort, offset:state.offset });
     const items = result.items || [];
     app.innerHTML = shell(`
       <main class="container">
         <div class="page-heading"><div class="eyebrow">SEARCH RESULTS</div><h1>搜索结果</h1><p>“${esc(state.query)}” 找到 ${result.total || items.length} 条相关资源。</p></div>
-        <div class="resource-grid" style="margin-top:22px">${items.map(card).join("") || `<div class="empty">没有找到相关资源，试试其他关键词。</div>`}</div>
+        <div class="resource-grid" style="margin-top:22px">${items.map(card).join("") || `<div class="empty">没有找到相关资源，试试其他关键词。</div>`}</div>${pager(result,"search")}
       </main>`);
     bindCommon();
+    bindPager("search", n=>{state.offset=n;renderSearch();});
   };
   const renderDetail = async slug => {
     state.page = "detail";
@@ -139,13 +148,13 @@
     catch (error) { app.innerHTML = shell(`<main class="container"><div class="empty" style="margin:60px 0">${esc(error.message)}</div></main>`); bindCommon(); return; }
     const videos = item.assets.filter(x => x.mime_type.startsWith("video/"));
     const images = item.assets.filter(x => x.mime_type.startsWith("image/"));
-    const assetHTML = item.assets.map(asset => {
+    const renderAssets = assets => assets.map(asset => {
       if (asset.mime_type.startsWith("video/")) {
-        return `<article class="media-item"><video controls preload="metadata" playsinline poster="${esc(asset.thumbnail_url || "")}"><source src="${esc(asset.content_url)}" type="${esc(asset.mime_type)}"></video><div class="media-caption">${esc(asset.name)} · ${fmtSize(asset.size_bytes)}</div></article>`;
+        return `<article class="media-item"><video controls preload="none" playsinline loading="lazy" ${asset.thumbnail_url ? `poster="${esc(asset.thumbnail_url)}"` : ""}><source src="${esc(asset.content_url)}" type="${esc(asset.mime_type)}"></video><div class="media-caption">${esc(asset.name)} · ${fmtSize(asset.size_bytes)}</div></article>`;
       }
       if (asset.mime_type.startsWith("image/")) {
         const thumb = asset.thumbnail_url || asset.content_url;
-        return `<article class="media-item"><img loading="lazy" src="${esc(thumb)}" data-full="${esc(asset.content_url)}" data-caption="${esc(asset.name)}" alt="${esc(asset.name)}"><div class="media-caption">${esc(asset.name)} · ${fmtSize(asset.size_bytes)}</div></article>`;
+        return `<article class="media-item"><img loading="lazy" decoding="async" src="${esc(thumb)}" data-full="${esc(asset.content_url)}" data-caption="${esc(asset.name)}" alt="${esc(asset.name)}"><div class="media-caption">${esc(asset.name)} · ${fmtSize(asset.size_bytes)}</div></article>`;
       }
       return "";
     }).join("");
@@ -154,10 +163,10 @@
         <button class="detail-back" id="back-button">← 返回资源列表</button>
         <div class="detail-layout">
           <div>
-            <div class="detail-cover">${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="${esc(item.title)}">` : `<div class="cover-placeholder" style="height:250px">✳</div>`}</div>
+            <div class="detail-cover">${item.cover_url ? `<img decoding="async" fetchpriority="high" src="${esc(item.cover_url)}" alt="${esc(item.title)}">` : `<div class="cover-placeholder" style="height:250px">✳</div>`}</div>
             <section class="section">
               ${sectionHead("资源内容", `${item.assets.length} FILES · ${videos.length} VIDEOS · ${images.length} IMAGES`)}
-              <div class="media-grid">${assetHTML || `<div class="empty">该资源暂时没有可展示的媒体文件</div>`}</div>
+              <div class="media-grid" id="detail-media">${renderAssets(item.assets.slice(0,24)) || `<div class="empty">该资源暂时没有可展示的媒体文件</div>`}</div>${item.assets.length>24?`<button class="btn" id="more-media">加载更多</button>`:""}
             </section>
           </div>
           <aside class="detail-info">
@@ -172,7 +181,9 @@
       </main>`);
     bindCommon();
     $("#back-button")?.addEventListener("click", () => history.length > 1 ? history.back() : navigate("/"));
-    document.querySelectorAll("[data-full]").forEach(img => img.addEventListener("click", () => openLightbox(img.dataset.full, img.dataset.caption)));
+    let shown=24;
+    $("#detail-media").addEventListener("click", e=>{const img=e.target.closest("[data-full]");if(img)openLightbox(img.dataset.full,img.dataset.caption);});
+    $("#more-media")?.addEventListener("click",e=>{ $("#detail-media").insertAdjacentHTML("beforeend",renderAssets(item.assets.slice(shown,shown+24)));shown+=24;if(shown>=item.assets.length)e.target.remove();});
   };
   const renderLogin = () => {
     state.page = "admin";
@@ -190,8 +201,8 @@
     state.page = "admin";
     try { await api("/api/admin/me"); }
     catch (_) { renderLogin(); return; }
-    const [drive, resources, sync] = await Promise.all([
-      api("/api/admin/drive/status"), api("/api/admin/resources"), api("/api/admin/sync/status")
+    const [drive, resources, sync, perf] = await Promise.all([
+      api("/api/admin/drive/status"), api("/api/admin/resources?"+new URLSearchParams({limit:30,offset:state.adminOffset,q:state.adminQuery})), api("/api/admin/sync/status"), api("/api/admin/performance").catch(()=>({}))
     ]);
     const items = resources.items || [];
     app.innerHTML = shell(`
@@ -204,9 +215,10 @@
           <div class="admin-row" style="margin-top:13px"><input id="root-folder" placeholder="Google Drive 根文件夹 ID" value="${esc(drive.root_folder_id || "")}"><button class="btn" id="save-root">保存文件夹</button><button class="btn btn-primary" id="sync-button" ${!drive.connected ? "disabled" : ""}>开始同步</button></div>
           <div class="admin-status" id="sync-status">${sync.running ? "正在同步…" : sync.last_error ? "上次同步失败：" + esc(sync.last_error) : sync.finished_at ? `上次同步完成：${sync.resources} 个资源，${sync.assets} 个媒体文件` : "同步会扫描根目录下的子文件夹；每个子文件夹会成为一个资源，文件夹内图片和视频会归为一组。新发现的资源默认不公开。"}</div>
         </section>
+        <section class="admin-card"><h2>传输性能（进程启动后）</h2><div class="admin-status">回源平均响应头延迟 ${fmt(perf.average_upstream_ms)} ms · 回源 ${fmt(perf.upstream_requests)} 次 · OAuth 刷新 ${fmt(perf.token_refreshes)} 次 · 缩略图命中 ${fmt(perf.cache_hits)} / 未命中 ${fmt(perf.cache_misses)} · 缓存 ${fmtSize(perf.cache_bytes)} · 活跃原文件请求 ${fmt(perf.active)} · 已传输 ${fmtSize(perf.bytes)} · 错误 ${fmt(perf.errors)} · 429 ${fmt(perf.rate_limits)}</div></section>
         <section class="admin-card">
-          <div class="section-head"><div><h2 style="margin:0">资源目录</h2><div class="section-sub">${items.length} ITEMS · 仅发布内容对公众可见</div></div><input id="admin-filter" class="field" style="max-width:220px" placeholder="筛选资源…"></div>
-          <div class="admin-list" id="admin-list">${items.map(adminResource).join("") || `<div class="empty">还没有同步资源。先连接 Google Drive 并设置根文件夹 ID。</div>`}</div>
+          <div class="section-head"><div><h2 style="margin:0">资源目录</h2><div class="section-sub">${resources.total || 0} ITEMS · 仅发布内容对公众可见</div></div><form id="admin-search" class="button-row"><input id="admin-filter" class="field" style="max-width:220px" placeholder="筛选资源…" value="${esc(state.adminQuery)}"><button class="btn">搜索</button></form></div>
+          <div class="admin-list" id="admin-list">${items.map(adminResource).join("") || `<div class="empty">暂无匹配资源。</div>`}</div>${pager(resources,"admin")}
         </section>
       </main>`);
     bindCommon();
@@ -223,10 +235,8 @@
       if (!confirm("断开 Google Drive 授权？已同步的目录记录不会删除。")) return;
       await api("/api/admin/drive/disconnect", { method: "POST", body: "{}" }); renderAdmin();
     });
-    $("#admin-filter").addEventListener("input", e => {
-      const q = e.target.value.toLowerCase();
-      document.querySelectorAll(".admin-resource").forEach(el => { el.hidden = !el.dataset.search.includes(q); });
-    });
+    bindPager("admin",n=>{state.adminOffset=n;renderAdmin();});
+    $("#admin-search").addEventListener("submit", e => {e.preventDefault();state.adminQuery=$("#admin-filter").value.trim();state.adminOffset=0;renderAdmin();});
     document.querySelectorAll("[data-save-resource]").forEach(form => form.addEventListener("submit", async e => {
       e.preventDefault();
       const id = form.dataset.saveResource;
@@ -245,7 +255,7 @@
   const adminResource = item => `
     <article class="admin-resource" data-search="${esc((item.title+" "+item.category).toLowerCase())}">
       <div class="admin-resource-top">
-        ${item.cover_url ? `<img class="admin-thumb" src="${esc(item.cover_url)}" alt="">` : `<div class="admin-thumb"></div>`}
+        ${item.cover_url ? `<img class="admin-thumb" loading="lazy" decoding="async" src="${esc(item.cover_url)}" alt="">` : `<div class="admin-thumb"></div>`}
         <div><div class="admin-resource-title">${esc(item.title)}</div><div class="admin-resource-meta">${esc(item.category)} · ${item.asset_count} 文件 · ${item.image_count} 图片 · ${item.video_count} 视频 · ${fmt(item.views)} 浏览</div></div>
         <div class="admin-actions"><span class="tag">${item.published ? "已公开" : "未公开"}</span><a class="btn" href="/resources/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">预览 ↗</a></div>
       </div>
@@ -285,16 +295,16 @@
     lightbox.setAttribute("aria-hidden", "false");
   };
   const closeLightbox = () => { lightbox.classList.add("hidden"); lightbox.setAttribute("aria-hidden", "true"); $(".lightbox-content", lightbox).innerHTML = ""; };
-  const navigate = path => { history.pushState({}, "", path); state.query = ""; state.category = ""; state.sort = "new"; renderRoute(); };
+  const navigate = path => { history.pushState({}, "", path); state.query = ""; state.category = ""; state.sort = "new"; state.offset=0; renderRoute(); };
   const bindCommon = () => {
     document.querySelectorAll(".cover img").forEach(img => img.addEventListener("error", () => img.remove(), { once: true }));
     document.querySelectorAll("[data-route]").forEach(link => link.addEventListener("click", e => { e.preventDefault(); navigate(link.dataset.route); }));
     document.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => navigate("/resources/" + encodeURIComponent(el.dataset.open))));
-    document.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => { state.category = button.dataset.category || ""; renderBrowse(state.page === "videos" ? "videos" : "photos"); }));
+    document.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => { state.category = button.dataset.category || ""; state.offset=0; renderBrowse(state.page === "videos" ? "videos" : "photos"); }));
     const search = $("#global-search");
     search?.addEventListener("keydown", e => {
       if (e.key === "Enter") {
-        state.query = search.value.trim();
+        state.query = search.value.trim(); state.offset=0;
         state.category = "";
         history.pushState({}, "", "/search?q=" + encodeURIComponent(state.query));
         renderSearch();
@@ -309,8 +319,8 @@
   };
   const renderRoute = async () => {
     if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
-    await getCategories();
     const path = decodeURIComponent(location.pathname);
+    if (path !== "/admin" && path !== "/admin/" && !path.startsWith("/resources/")) await getCategories();
     if (path === "/admin" || path === "/admin/") return renderAdmin();
     if (path === "/videos") return renderBrowse("videos");
     if (path === "/photos") return renderBrowse("photos");
