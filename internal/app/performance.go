@@ -162,7 +162,7 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 			return e,nil
 		})
 		select {
-		case <-r.Context().Done():return
+		case <-r.Context().Done():return true
 		case result:=<-ch:
 			if result.Err!=nil {if errors.Is(result.Err,errThumbnailUnavailable) {return false};http.NotFound(w,r);return true}
 			e=result.Val.(thumbEntry)
