@@ -37,8 +37,6 @@ services:
       GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-}
       GOOGLE_ROOT_FOLDER_ID: ${GOOGLE_ROOT_FOLDER_ID:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
-    ports:
-      - "${MEDIAHUB_BIND_ADDR:-127.0.0.1}:${MEDIAHUB_PORT:-8088}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -50,7 +48,11 @@ services:
       start_period: 20s
     networks:
       - internal
+      - my-network
 
 networks:
   internal:
     driver: bridge
+  my-network:
+    external: true
+    name: my-network

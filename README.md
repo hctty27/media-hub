@@ -11,62 +11,129 @@
 - 搜索、分类筛选、浏览量、精选资源。
 - 管理员密码登录、会话 Cookie、退出登录。
 - Google Drive OAuth 只读授权，Refresh Token 使用 AES-256-GCM 加密后保存到 PostgreSQL。
-- 指定一个 Drive 根文件夹：根目录的每个子文件夹形成一条资源，子文件夹内的图片和视频归入同一资源；根目录下的单个媒体文件各自形成一条资源。
+- 指定一个 Drive 根文件夹：根目录的每个子文件夹形成一条资源，子文件夹内的图片和视频归入同一资源；根目录下的单个媒体文件各自成为一条资源。
 - 同步不会自动公开资源。管理员需要逐条编辑标题、描述、分类，并勾选“发布到公开网站”。
 - 图片原图代理、视频 Range 请求代理、公开资源详情 SEO 标题、robots.txt 和 sitemap.xml。
 - Docker Compose、健康检查、CI 和仅手动触发的 GHCR Release 工作流。
 
-## 项目目录与数据持久化
+## 生产部署（Ubuntu + Docker Compose）
 
-项目运行数据统一放在项目目录下，便于检查、备份和迁移：
+本项目建议部署到 `/home/project/media-hub`，并复用服务器已有的 Docker 外部网络 `my-network`。应用容器连接 `internal` 和 `my-network`；PostgreSQL 只连接 `internal`。不映射宿主机端口，Cloudflare Tunnel 可通过容器名 `media-hub:8080` 访问应用。
 
-```text
-media-hub/
-├── compose.yaml
-├── .env
-├── data/
-│   └── postgres/    # PostgreSQL 持久化数据
-├── backups/         # 数据库备份文件
-└── logs/            # 可选的本地日志目录
-```
-
-PostgreSQL 使用 Compose 相对路径绑定挂载 `./data/postgres:/var/lib/postgresql`。相对路径以 `compose.yaml` 所在目录为基准。数据库容器重建后，数据仍保留在项目目录的 `data/postgres` 中。
-
-`data/`、`backups/`、`logs/` 和 `.env` 均已加入 Git 忽略规则，不会随正常 Git 提交上传。
-
-## 本地启动
-
-要求：Go 1.23+、Docker Compose v2（如果使用容器部署）。
+### 1. 获取项目
 
 ```bash
-cp .env.example .env
-openssl rand -hex 24    # POSTGRES_PASSWORD
-openssl rand -base64 24 # ADMIN_PASSWORD
-openssl rand -hex 32    # APP_ENCRYPTION_KEY
+mkdir -p /home/project
+cd /home/project
+git clone https://github.com/hctty27/media-hub.git
+cd media-hub
 ```
 
-把三个独立值分别填入 `.env`，不要重复使用同一个值。然后创建项目数据目录：
+如果目录已经存在，不要重复 clone，直接进入目录并执行 `git pull --ff-only origin main`。
+
+### 2. 检查 Docker 网络
+
+```bash
+docker network inspect my-network
+docker ps --format 'table {{.Names}}\\t{{.Networks}}' | grep -Ei 'cloudflared|tunnel'
+```
+
+确保运行 Cloudflare Tunnel 的容器也连接了 `my-network`。如果网络不存在，先确认没有拼错现有网络名称，再创建：
+
+```bash
+docker network create my-network
+```
+
+### 3. 创建环境配置和数据目录
 
 ```bash
 mkdir -p data/postgres backups logs
-chmod 600 .env
-chmod 700 backups
-docker compose up -d --build
-docker compose ps
-docker compose logs -f app
+cp .env.example .env
 ```
 
-默认本机地址：`http://127.0.0.1:8088`。初次部署默认只绑定回环地址，建议通过 Nginx / Caddy / Cloudflare Tunnel 提供 HTTPS。若直接在本地 HTTP 调试，把 `COOKIE_SECURE=false`；公网 HTTPS 必须保持 `COOKIE_SECURE=true`。
+生成三个不同的随机值：
 
-**重要：** 不要删除 `data/postgres`。它是数据库的真实数据目录。迁移或恢复前先停止服务并做好备份。
+```bash
+openssl rand -hex 24
+openssl rand -hex 24
+openssl rand -hex 32
+```
+
+按顺序将输出分别填入 `.env` 的：
+
+- `POSTGRES_PASSWORD`
+- `ADMIN_PASSWORD`
+- `APP_ENCRYPTION_KEY`
+
+保留以下公开站点配置：
+
+```dotenv
+COOKIE_SECURE=true
+SESSION_DAYS=30
+PUBLIC_BASE_URL=https://media.hcsi.cc
+GOOGLE_REDIRECT_URL=https://media.hcsi.cc/api/admin/drive/callback
+```
+
+Google OAuth 的 Client ID 和 Client Secret 可先留空，网站基础部署成功后再配置。
+
+```bash
+chmod 600 .env
+chmod 700 backups
+```
+
+### 4. 检查并启动
+
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+查看日志：
+
+```bash
+docker compose logs --tail=100 postgres
+docker compose logs --tail=100 app
+```
+
+检查应用健康接口：
+
+```bash
+docker compose exec app wget -qO- http://127.0.0.1:8080/api/health
+```
+
+PostgreSQL 数据保存在项目目录的 `data/postgres`，不是 Docker 命名卷。不要删除该目录。
+
+### 5. 配置 Cloudflare Tunnel
+
+在 Cloudflare Dashboard 中：
+
+1. 打开 **Networking → Tunnels**。
+2. 选择服务器现有的 `hk-server` Tunnel。
+3. 添加 **Published application**。
+4. Hostname：`media.hcsi.cc`。
+5. Service URL：`http://media-hub:8080`。
+6. 保存。
+
+Cloudflare Tunnel 容器必须与 `media-hub` 容器共享 `my-network`。不要修改或删除现有 `tgb.hcsi.cc` 路由。
+
+### 6. 验证网站
+
+访问：
+
+- 网站：`https://media.hcsi.cc`
+- 管理后台：`https://media.hcsi.cc/admin`
+- 健康检查：`https://media.hcsi.cc/api/health`
+
+后台密码为 `.env` 中的 `ADMIN_PASSWORD`。
 
 ## Google Drive 配置
 
 1. 在 Google Cloud 项目中启用 Google Drive API。
 2. 创建 OAuth Client ID，类型选择 Web application。
-3. 在 Authorized redirect URIs 中添加与 `.env` 完全一致的地址，例如 `https://media.example.com/api/admin/drive/callback`。
-4. 把 OAuth Client ID、Client Secret 和 Redirect URL 填入 `.env`。
-5. 重新创建应用容器：`docker compose up -d --build app`。
+3. 在 Authorized redirect URIs 中添加：`https://media.hcsi.cc/api/admin/drive/callback`。
+4. 把 Client ID、Client Secret 填入服务器 `.env`。
+5. 重建应用容器：`docker compose up -d --build app`。
 6. 登录网站 `/admin`，点击“连接 Google Drive”，使用拥有目标目录访问权限的 Google 账号授权。
 7. 将 Drive 根文件夹 ID 填入后台并保存，然后开始同步。
 
@@ -92,7 +159,7 @@ docker compose logs -f app
 - 同步不会删除云盘文件、已建立的资源，也不会自动发布。
 - 已经在后台手工修改过的资源标题和描述不会被下一次同步覆盖。
 
-建议只把明确允许公开展示的内容放进这个根目录。网站公开意味着访客可以查看已发布资源的媒体内容。
+只把明确允许公开展示的内容放进这个根目录。网站公开意味着访客可以查看已发布资源的媒体内容。
 
 ## 后台操作
 
@@ -103,7 +170,7 @@ docker compose logs -f app
 5. 编辑资源标题、描述、分类。
 6. 勾选“发布到公开网站”；需要首页推荐时再勾选“首页精选”。
 
-## 运维
+## 运维与备份
 
 ```bash
 docker compose ps
@@ -113,7 +180,7 @@ docker compose up -d --build
 docker compose exec -T postgres pg_dump -U mediahub mediahub > "backups/mediahub-$(date +%F-%H%M%S).sql"
 ```
 
-**重要：** `APP_ENCRYPTION_KEY` 必须和数据库中的加密 OAuth Token 一起备份。丢失该密钥后，已保存的 Drive Refresh Token 无法解密，需要重新授权。不要提交 `.env`、数据库备份或 OAuth 凭据到 Git。
+**重要：** `APP_ENCRYPTION_KEY` 必须和数据库中的加密 OAuth Token 一起备份。丢失该密钥后，已保存的 Drive Refresh Token 无法解密，需要重新授权。不要提交 `.env`、数据库备份或 OAuth 凭据到 Git。建议将数据库备份和密钥另存到另一处安全存储。
 
 ## 当前边界与后续增强
 
