@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - ".bootstrap/**"
+      - ".github/workflows/import-source.yml"
 
 permissions:
   contents: write
@@ -30,6 +31,9 @@ jobs:
           tar -xJf /tmp/media-hub-source.tar.xz --strip-components=1
           rm -rf .bootstrap
           rm -f .github/workflows/import-source.yml
+          # Workflow files are added directly through the GitHub connection,
+          # because the Actions token cannot create workflow files.
+          rm -f .github/workflows/ci.yml .github/workflows/release.yml
 
       - name: Set up Go
         uses: actions/setup-go@v5
