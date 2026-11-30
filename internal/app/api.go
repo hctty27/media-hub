@@ -1,0 +1,417 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"golang.org/x/oauth2"
+)
+
+type ResourceCard struct {
+	ID          string    `json:"id"`
+	Slug        string    `json:"slug"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Category    string    `json:"category"`
+	Featured    bool      `json:"featured"`
+	Published   bool      `json:"published,omitempty"`
+	Views       int64     `json:"views"`
+	CreatedAt   time.Time `json:"created_at"`
+	CoverURL    string    `json:"cover_url,omitempty"`
+	AssetCount  int       `json:"asset_count"`
+	ImageCount  int       `json:"image_count"`
+	VideoCount  int       `json:"video_count"`
+}
+
+type AssetDTO struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	MimeType     string `json:"mime_type"`
+	SizeBytes    int64  `json:"size_bytes"`
+	Width        int64  `json:"width"`
+	Height       int64  `json:"height"`
+	DurationMS   int64  `json:"duration_ms"`
+	ThumbnailURL string `json:"thumbnail_url,omitempty"`
+	ContentURL   string `json:"content_url"`
+}
+
+type ResourceDetail struct {
+	ResourceCard
+	Assets []AssetDTO `json:"assets"`
+	Tags   []string   `json:"tags"`
+}
+
+func (a *App) publicCategories(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), `SELECT DISTINCT category FROM resources WHERE published=true ORDER BY category`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load categories")
+		return
+	}
+	defer rows.Close()
+	categories := make([]string, 0)
+	for rows.Next() {
+		var category string
+		if err := rows.Scan(&category); err == nil {
+			categories = append(categories, category)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": categories})
+}
+
+func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	sort := r.URL.Query().Get("sort")
+	order := "r.created_at DESC"
+	switch sort {
+	case "popular":
+		order = "r.views DESC, r.created_at DESC"
+	case "oldest":
+		order = "r.created_at ASC"
+	case "title":
+		order = "r.title ASC"
+	}
+	limit := 48
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if n, err := fmt.Sscanf(raw, "%d", &limit); err != nil || n != 1 || limit < 1 || limit > 100 {
+			limit = 48
+		}
+	}
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		_, _ = fmt.Sscanf(raw, "%d", &offset)
+		if offset < 0 || offset > 100000 {
+			offset = 0
+		}
+	}
+	sql := fmt.Sprintf(`
+		SELECT %s
+		FROM resources r
+		WHERE r.published=true
+		  AND ($1='' OR r.category=$1)
+		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%')
+		ORDER BY %s
+		LIMIT $3 OFFSET $4
+	`, resourceSelectColumns, order)
+	rows, err := a.db.Query(r.Context(), sql, category, query, limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load resources")
+		return
+	}
+	defer rows.Close()
+	items := make([]ResourceCard, 0)
+	for rows.Next() {
+		item, err := scanResourceCard(rows)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read resources")
+			return
+		}
+		items = append(items, item)
+	}
+	var total int
+	_ = a.db.QueryRow(r.Context(), `
+		SELECT COUNT(*) FROM resources
+		WHERE published=true AND ($1='' OR category=$1)
+		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%')
+	`, category, query).Scan(&total)
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
+}
+
+const resourceSelectColumns = `
+	r.id::text, r.slug, r.title, r.description, r.category, r.featured, r.views, r.created_at,
+	COALESCE(r.cover_asset_id::text, (
+		SELECT a.id::text FROM assets a
+		WHERE a.resource_id=r.id AND (a.mime_type LIKE 'image/%' OR COALESCE(a.thumbnail_link,'') <> '')
+		ORDER BY CASE WHEN a.mime_type LIKE 'image/%' THEN 0 ELSE 1 END, a.sort_order, a.created_at
+		LIMIT 1
+	)) AS cover_id,
+	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id) AS asset_count,
+	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE 'image/%') AS image_count,
+	(SELECT COUNT(*)::int FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE 'video/%') AS video_count
+`
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanResourceCard(row rowScanner) (ResourceCard, error) {
+	var item ResourceCard
+	var coverID *string
+	err := row.Scan(
+		&item.ID, &item.Slug, &item.Title, &item.Description, &item.Category,
+		&item.Featured, &item.Views, &item.CreatedAt, &coverID,
+		&item.AssetCount, &item.ImageCount, &item.VideoCount,
+	)
+	if err == nil && coverID != nil && *coverID != "" {
+		item.CoverURL = "/api/public/assets/" + *coverID + "/content?thumbnail=1"
+	}
+	return item, err
+}
+
+func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	_, _ = a.db.Exec(r.Context(), `UPDATE resources SET views=views+1 WHERE slug=$1 AND published=true`, slug)
+	row := a.db.QueryRow(r.Context(), `
+		SELECT `+resourceSelectColumns+`
+		FROM resources r WHERE r.slug=$1 AND r.published=true
+	`, slug)
+	card, err := scanResourceCard(row)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "resource not found")
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `
+		SELECT id::text, name, mime_type, size_bytes, COALESCE(width,0), COALESCE(height,0),
+		       COALESCE(duration_ms,0), COALESCE(thumbnail_link,'')
+		FROM assets WHERE resource_id=$1::uuid ORDER BY sort_order, created_at, id
+	`, card.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load resource files")
+		return
+	}
+	defer rows.Close()
+	assets := make([]AssetDTO, 0)
+	for rows.Next() {
+		var item AssetDTO
+		var thumbnail string
+		if err := rows.Scan(&item.ID, &item.Name, &item.MimeType, &item.SizeBytes, &item.Width, &item.Height, &item.DurationMS, &thumbnail); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read resource files")
+			return
+		}
+		item.ContentURL = "/api/public/assets/" + item.ID + "/content"
+		if thumbnail != "" {
+			item.ThumbnailURL = item.ContentURL + "?thumbnail=1"
+		}
+		assets = append(assets, item)
+	}
+	writeJSON(w, http.StatusOK, ResourceDetail{ResourceCard: card, Assets: assets, Tags: []string{card.Category}})
+}
+
+func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), `
+		SELECT `+resourceSelectColumns+`, r.published
+		FROM resources r
+		ORDER BY r.updated_at DESC
+		LIMIT 500
+	`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load admin resources")
+		return
+	}
+	defer rows.Close()
+	items := make([]ResourceCard, 0)
+	for rows.Next() {
+		var item ResourceCard
+		var coverID *string
+		if err := rows.Scan(
+			&item.ID, &item.Slug, &item.Title, &item.Description, &item.Category,
+			&item.Featured, &item.Views, &item.CreatedAt, &coverID,
+			&item.AssetCount, &item.ImageCount, &item.VideoCount, &item.Published,
+		); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read admin resources")
+			return
+		}
+		if coverID != nil {
+			item.CoverURL = "/api/admin/assets/" + *coverID + "/content?thumbnail=1"
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		Category    string `json:"category"`
+		Published   bool   `json:"published"`
+		Featured    bool   `json:"featured"`
+	}
+	if err := decodeJSON(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	input.Title = strings.TrimSpace(input.Title)
+	input.Category = strings.TrimSpace(input.Category)
+	if input.Title == "" || len(input.Title) > 180 || len(input.Description) > 3000 || input.Category == "" || len(input.Category) > 48 {
+		writeError(w, http.StatusBadRequest, "title, category or description is invalid")
+		return
+	}
+	tag, err := a.db.Exec(r.Context(), `
+		UPDATE resources
+		SET title=$2, description=$3, category=$4, published=$5, featured=$6,
+		    metadata_locked=true, updated_at=NOW()
+		WHERE id=$1::uuid
+	`, r.PathValue("id"), input.Title, input.Description, input.Category, input.Published, input.Featured)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update resource")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "resource not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"updated": true})
+}
+
+func (a *App) adminDriveStatus(w http.ResponseWriter, r *http.Request) {
+	var connected bool
+	_ = a.db.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM drive_credentials WHERE id=1)`).Scan(&connected)
+	root, _ := a.rootFolderID(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{
+		"connected":      connected,
+		"configured":     a.cfg.GoogleClientID != "",
+		"root_folder_id": root,
+	})
+}
+
+func (a *App) adminDriveConnect(w http.ResponseWriter, r *http.Request) {
+	if a.cfg.GoogleClientID == "" || a.cfg.GoogleRedirectURL == "" {
+		writeError(w, http.StatusBadRequest, "configure Google OAuth client and redirect URL first")
+		return
+	}
+	state := randomState()
+	http.SetCookie(w, &http.Cookie{
+		Name: "mh_oauth_state", Value: state, Path: "/api/admin/drive",
+		HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
+		MaxAge: 600,
+	})
+	authURL := a.oauthConfig().AuthCodeURL(
+		state,
+		oauth2.AccessTypeOffline,
+		oauth2.SetAuthURLParam("prompt", "consent"),
+	)
+	http.Redirect(w, r, authURL, http.StatusFound)
+}
+
+func (a *App) adminDriveCallback(w http.ResponseWriter, r *http.Request) {
+	if providerError := r.URL.Query().Get("error"); providerError != "" {
+		http.Redirect(w, r, "/admin?drive=error", http.StatusFound)
+		return
+	}
+	stateCookie, err := r.Cookie("mh_oauth_state")
+	if err != nil || stateCookie.Value == "" || stateCookie.Value != r.URL.Query().Get("state") {
+		writeError(w, http.StatusBadRequest, "OAuth state mismatch")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "mh_oauth_state", Value: "", Path: "/api/admin/drive", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	token, err := a.oauthConfig().Exchange(r.Context(), r.URL.Query().Get("code"))
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "Google OAuth exchange failed")
+		return
+	}
+	if token.RefreshToken == "" {
+		if previous, err := a.loadDriveToken(r.Context()); err == nil {
+			token.RefreshToken = previous.RefreshToken
+		}
+	}
+	if token.RefreshToken == "" {
+		writeError(w, http.StatusBadRequest, "Google did not return a refresh token; disconnect and reconnect with consent")
+		return
+	}
+	if err := a.saveDriveToken(r.Context(), token); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not securely save Google credentials")
+		return
+	}
+	http.Redirect(w, r, "/admin?drive=connected", http.StatusFound)
+}
+
+func (a *App) adminDriveDisconnect(w http.ResponseWriter, r *http.Request) {
+	_, err := a.db.Exec(r.Context(), `DELETE FROM drive_credentials WHERE id=1`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not disconnect Google Drive")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"connected": false})
+}
+
+func (a *App) adminSetRootFolder(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		FolderID string `json:"folder_id"`
+	}
+	if err := decodeJSON(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	input.FolderID = strings.TrimSpace(input.FolderID)
+	if len(input.FolderID) < 5 || len(input.FolderID) > 200 {
+		writeError(w, http.StatusBadRequest, "Google Drive folder ID is invalid")
+		return
+	}
+	_, err := a.db.Exec(r.Context(), `
+		INSERT INTO app_settings(key,value,updated_at) VALUES('root_folder_id',$1,NOW())
+		ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()
+	`, input.FolderID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save root folder")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"saved": true})
+}
+
+func (a *App) adminStartSync(w http.ResponseWriter, r *http.Request) {
+	a.syncMu.Lock()
+	if a.syncState.Running {
+		a.syncMu.Unlock()
+		writeError(w, http.StatusConflict, "sync is already running")
+		return
+	}
+	a.syncState = SyncState{Running: true, StartedAt: time.Now().UTC()}
+	a.syncMu.Unlock()
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		result, err := a.syncDrive(ctx)
+		a.syncMu.Lock()
+		a.syncState.Running = false
+		a.syncState.FinishedAt = time.Now().UTC()
+		a.syncState.Resources = result.Resources
+		a.syncState.Assets = result.Assets
+		if err != nil {
+			a.syncState.LastError = err.Error()
+		} else {
+			a.syncState.LastError = ""
+		}
+		a.syncMu.Unlock()
+	}()
+	writeJSON(w, http.StatusAccepted, map[string]any{"started": true})
+}
+
+func (a *App) adminSyncStatus(w http.ResponseWriter, r *http.Request) {
+	a.syncMu.RLock()
+	state := a.syncState
+	a.syncMu.RUnlock()
+	writeJSON(w, http.StatusOK, state)
+}
+
+func randomState() string {
+	return randomUUID() + randomUUID()
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func (a *App) checkOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" {
+		return false
+	}
+	return strings.EqualFold(parsed.Host, r.Host)
+}
