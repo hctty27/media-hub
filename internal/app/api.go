@@ -93,14 +93,14 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 	if kind != "image" && kind != "video" { kind = "" }
 	sql := fmt.Sprintf(`
 		SELECT %s
-		FROM resources r `+resourceStatsJoin+`
+		FROM resources r %s
 		WHERE r.published=true
 		  AND ($1='' OR r.category=$1)
 		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%')
 		  AND ($5='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $5||'/%%'))
 		ORDER BY %s, r.id
 		LIMIT $3 OFFSET $4
-	`, resourceSelectColumns, order)
+	`, resourceSelectColumns, resourceStatsJoin, order)
 	rows, err := a.db.Query(r.Context(), sql, category, query, limit, offset, kind)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load resources")
