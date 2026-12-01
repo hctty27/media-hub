@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed,ref,watch } from "vue";
 import type { DriveStatus,SyncStatus } from "../../types/admin";
+import AdminConfirmDialog from "./AdminConfirmDialog.vue";
 const props=defineProps<{drive:DriveStatus;sync:SyncStatus|null;busy:boolean;pollError:string}>();
 const emit=defineEmits<{save:[folder:string];disconnect:[];sync:[]}>();
 const root=ref(props.drive.root_folder_id);
+const disconnectOpen=ref(false);
 watch(()=>props.drive.root_folder_id,value=>{root.value=value});
 const status=computed(()=>{
   const s=props.sync;
@@ -12,7 +14,8 @@ const status=computed(()=>{
   if(s?.finished_at && !s.finished_at.startsWith("0001-")) return "同步完成："+s.resources+" 个资源，"+s.assets+" 个媒体文件";
   return "同步会扫描根目录下的子文件夹；每个子文件夹会成为一个资源，文件夹内图片和视频归为一组。新发现的资源默认不公开。";
 });
-function disconnect(){if(window.confirm("断开 Google Drive 授权？已同步的目录记录不会删除。")) emit("disconnect")}
+function disconnect(){disconnectOpen.value=true}
+function confirmDisconnect(){disconnectOpen.value=false;emit("disconnect")}
 </script>
 <template>
   <section class="admin-card">
@@ -30,5 +33,6 @@ function disconnect(){if(window.confirm("断开 Google Drive 授权？已同步�
     </form>
     <div class="admin-status" role="status">{{status}}</div>
     <div v-if="pollError" class="notice error" role="alert">{{pollError}}</div>
+    <AdminConfirmDialog v-model="disconnectOpen" title="断开 Google Drive？" description="断开后将停止访问 Google Drive，但已经同步的资源记录不会删除。" confirm-label="断开连接" tone="danger" @confirm="confirmDisconnect"/>
   </section>
 </template>
