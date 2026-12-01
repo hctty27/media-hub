@@ -64,10 +64,14 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	if err:=a.db.QueryRow(ctx,`SELECT published FROM resources WHERE id=$1`,id).Scan(&published);err!=nil||!published{t.Fatal("batch update did not roll back")}
 	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,cookie)
 	if w.Code!=200{t.Fatalf("batch update: %d %s",w.Code,w.Body.String())}
-	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Batch+category&kind=image","",cookie),&filtered)
+	var dbCategory string
+	var dbPublished bool
+	if err:=a.db.QueryRow(ctx,`SELECT category,published FROM resources WHERE id=$1`,id).Scan(&dbCategory,&dbPublished);err!=nil{t.Fatal(err)}
+	if dbCategory!="Batch category"||dbPublished{t.Fatalf("batch persisted unexpected values: category=%q published=%v",dbCategory,dbPublished)}
+	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Batch%20category&kind=image","",cookie),&filtered)
 	found=false
 	for _,item:=range filtered.Items{if item.ID==id&&item.Category=="Batch category"&&!item.Published{found=true}}
-	if !found{t.Fatal("batch change missing from filtered list")}
+	if !found{t.Fatalf("batch change missing from filtered list: total=%d items=%+v dbCategory=%q dbPublished=%v",filtered.Total,filtered.Items,dbCategory,dbPublished)}
 	w=frontendRequest(h,"PATCH","/api/admin/resources/"+id,`{"title":"Updated","description":"Updated description","category":"Test","published":false,"featured":false}`,cookie)
 	if w.Code!=200 {t.Fatalf("update: %d %s",w.Code,w.Body.String())}
 	w=frontendRequest(h,"GET","/resources/"+slug,"",nil)
