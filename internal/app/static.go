@@ -1,63 +1,117 @@
 package app
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/xml"
+	"errors"
+	"fmt"
 	"html"
+	"io/fs"
+	"mime"
 	"net/http"
+	"net/url"
+	"path"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
-// The frontend is embedded in the Go binary so the deployment is a single app container.
-func (a *App) spa(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/")
-	if path == "app.js" || path == "styles.css" || path == "favicon.svg" {
-		content, err := embedded.ReadFile("web/" + path)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		switch path {
-		case "app.js":
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		case "styles.css":
-			w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		case "favicon.svg":
-			w.Header().Set("Content-Type", "image/svg+xml")
-		}
-		w.Header().Set("Cache-Control", "public, max-age=300")
-		_, _ = w.Write(content)
-		return
-	}
-	if strings.Contains(path, ".") && path != "" {
+const frontendTitle = "FRAME — A place for visual discovery"
+const frontendDescription = "精选图片、视频与视觉合集。发现值得观看和收藏的内容。"
+
+func renderFrontendHTML(content []byte, title, description string) string {
+	return strings.NewReplacer(
+		"{{PAGE_TITLE}}", html.EscapeString(title),
+		"{{PAGE_DESCRIPTION}}", html.EscapeString(description),
+	).Replace(string(content))
+}
+
+// Only expose Vite's generated assets and the public favicon, never the
+// embedded schema, source files or an HTML fallback for missing assets.
+func (a *App) frontendAsset(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	if !fs.ValidPath(name) || (name != "favicon.svg" && !strings.HasPrefix(name, "assets/")) {
 		http.NotFound(w, r)
 		return
 	}
-	content, err := embedded.ReadFile("web/index.html")
+	content, err := embedded.ReadFile("web/dist/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch path.Ext(name) {
+	case ".js", ".mjs":
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case ".css":
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case ".svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+	default:
+		if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
+			w.Header().Set("Content-Type", ct)
+		}
+	}
+	if name == "favicon.svg" {
+		w.Header().Set("Cache-Control", "public, max-age=300")
+	} else {
+		// Vite emits content-hashed filenames into assets/.
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
+	w.Header().Set("ETag", fmt.Sprintf("\"%x\"", sha256.Sum256(content)))
+	http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(content))
+}
+
+func (a *App) spa(w http.ResponseWriter, r *http.Request) {
+	content, err := embedded.ReadFile("web/dist/index.html")
 	if err != nil {
 		http.Error(w, "frontend unavailable", http.StatusInternalServerError)
 		return
 	}
-	title := "FRAME — A place for visual discovery"
-	description := "精选图片、视频与视觉合集。发现值得观看和收藏的内容。"
-	if strings.HasPrefix(r.URL.Path, "/resources/") {
-		slug := strings.TrimPrefix(r.URL.Path, "/resources/")
+	title, description := frontendTitle, frontendDescription
+	status := http.StatusOK
+	switch r.URL.Path {
+	case "/videos":
+		title = "视频资源 — FRAME"
+	case "/photos":
+		title = "图片资源 — FRAME"
+	case "/search":
+		title = "搜索 — FRAME"
+		w.Header().Set("X-Robots-Tag", "noindex")
+	case "/admin", "/admin/":
+		title = "管理后台 — FRAME"
+		w.Header().Set("X-Robots-Tag", "noindex")
+	}
+	if slug := r.PathValue("slug"); slug != "" {
 		var dbTitle, dbDescription string
-		if err := a.db.QueryRow(r.Context(),
+		err := a.db.QueryRow(r.Context(),
 			`SELECT title, description FROM resources WHERE slug=$1 AND published=true`, slug,
-		).Scan(&dbTitle, &dbDescription); err == nil {
+		).Scan(&dbTitle, &dbDescription)
+		switch {
+		case err == nil:
 			title = dbTitle + " — FRAME"
 			if dbDescription != "" {
 				description = dbDescription
 			}
+		case errors.Is(err, pgx.ErrNoRows):
+			status = http.StatusNotFound
+			title = "资源不存在 — FRAME"
+			w.Header().Set("X-Robots-Tag", "noindex")
+		default:
+			http.Error(w, "resource temporarily unavailable", http.StatusServiceUnavailable)
+			return
 		}
 	}
-	htmlContent := string(content)
-	htmlContent = strings.ReplaceAll(htmlContent, "{{PAGE_TITLE}}", html.EscapeString(title))
-	htmlContent = strings.ReplaceAll(htmlContent, "{{PAGE_DESCRIPTION}}", html.EscapeString(description))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write([]byte(htmlContent))
+	if r.URL.Path == "/admin" || r.URL.Path == "/admin/" {
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
+	w.WriteHeader(status)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write([]byte(renderFrontendHTML(content, title, description)))
+	}
 }
 
 func (a *App) robots(w http.ResponseWriter, r *http.Request) {
@@ -83,14 +137,16 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
 	}
 	result := urlSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
 	base := a.baseURL(r)
-	result.URLs = append(result.URLs, urlEntry{Loc: base + "/"})
+	for _, page := range []string{"/", "/videos", "/photos"} {
+		result.URLs = append(result.URLs, urlEntry{Loc: base + page})
+	}
 	for rows.Next() {
 		var slug string
 		var updatedAt time.Time
 		if err := rows.Scan(&slug, &updatedAt); err != nil {
 			continue
 		}
-		result.URLs = append(result.URLs, urlEntry{Loc: base + "/resources/" + slug, LastMod: updatedAt.UTC().Format(time.RFC3339)})
+		result.URLs = append(result.URLs, urlEntry{Loc: base + "/resources/" + url.PathEscape(slug), LastMod: updatedAt.UTC().Format(time.RFC3339)})
 	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	_ = xml.NewEncoder(w).Encode(result)

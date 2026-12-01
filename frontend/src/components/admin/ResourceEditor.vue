@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import { reactive,ref,watch } from "vue";
+import { computed,reactive,ref,watch } from "vue";
 import type { ResourceCard } from "../../types/resource";
 import type { ResourceUpdate } from "../../types/admin";
 import { formatCount } from "../../utils/format";
 const props=defineProps<{item:ResourceCard;busy:boolean}>();
 const emit=defineEmits<{save:[id:string,update:ResourceUpdate]}>();
-function fromItem():ResourceUpdate {
-  const x=props.item;
+function fromItem(x:ResourceCard=props.item):ResourceUpdate {
   return {title:x.title,description:x.description,category:x.category,published:!!x.published,featured:x.featured};
 }
 const form=reactive(fromItem());
 const failed=ref(false);
-watch(()=>props.item,()=>{if(!dirty.value) Object.assign(form,fromItem());failed.value=false});
-import { computed } from "vue";
+watch(()=>props.item,(_next,previous)=>{if(JSON.stringify(form)===JSON.stringify(fromItem(previous))) Object.assign(form,fromItem());failed.value=false});
 const dirty=computed(()=>JSON.stringify(form)!==JSON.stringify(fromItem()));
 function submit(){emit("save",props.item.id,{...form,title:form.title.trim(),category:form.category.trim()})}
 </script>

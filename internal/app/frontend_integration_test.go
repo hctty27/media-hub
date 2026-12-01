@@ -1,0 +1,62 @@
+package app
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestFrontendPostgreSQLIntegration(t *testing.T) {
+	dsn := os.Getenv("MEDIA_HUB_TEST_DATABASE_URL")
+	if dsn == "" { t.Skip("dedicated test database not configured") }
+	ctx,cancel := context.WithTimeout(context.Background(),30*time.Second)
+	defer cancel()
+	a,err := New(ctx,Config{DatabaseURL:dsn,AdminPassword:"mediahub-integration-password",SessionDays:1,EncryptionKey:make([]byte,32),PublicBaseURL:"https://example.test"})
+	if err != nil { t.Fatal(err) }
+	defer a.Close()
+	id := randomUUID()
+	slug := "vue-test-"+id
+	source := "integration:"+id
+	_,err=a.db.Exec(ctx,`INSERT INTO resources(id,source_id,slug,title,description,category,published) VALUES($1,$2,$3,$4,$5,$6,true)`,id,source,slug,"测试 <资源>","描述 \"内容\"","测试分类")
+	if err != nil { t.Fatal(err) }
+	defer a.db.Exec(context.Background(),`DELETE FROM resources WHERE id=$1`,id)
+	_,err=a.db.Exec(ctx,`INSERT INTO assets(id,resource_id,drive_file_id,name,mime_type) VALUES($1,$2,$3,'test.jpg','image/jpeg')`,randomUUID(),id,source+":image")
+	if err != nil { t.Fatal(err) }
+	h:=a.Handler()
+	w:=frontendRequest(h,"GET","/api/health","",nil)
+	if w.Code!=200 { t.Fatalf("health: %d",w.Code) }
+	w=frontendRequest(h,"GET","/resources/"+slug,"",nil)
+	if w.Code!=200 || !strings.Contains(w.Body.String(),"测试 &lt;资源&gt; — FRAME") || !strings.Contains(w.Body.String(),"描述 &#34;内容&#34;") {t.Fatalf("SEO: %d %s",w.Code,w.Body.String())}
+	var detail ResourceDetail
+	responseJSON(t,frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil),&detail)
+	if detail.ID!=id || len(detail.Assets)!=1 || detail.ImageCount!=1 {t.Fatalf("detail mismatch: %+v",detail)}
+	var list struct{Items []ResourceCard;Total int}
+	responseJSON(t,frontendRequest(h,"GET","/api/public/resources?kind=image&q="+url.QueryEscape("测试 <资源>"),"",nil),&list)
+	if list.Total<1 {t.Fatal("resource search returned no results")}
+	w=frontendRequest(h,"GET","/sitemap.xml","",nil)
+	if w.Code!=200 || !strings.Contains(w.Body.String(),slug) { t.Fatal("resource missing from sitemap") }
+	w=frontendRequest(h,"POST","/api/admin/login",`{"password":"mediahub-integration-password"}`,nil)
+	if w.Code!=200 {t.Fatalf("login: %d %s",w.Code,w.Body.String())}
+	var cookie *http.Cookie
+	for _, c:=range w.Result().Cookies(){if c.Name==sessionCookieName{cookie=c}}
+	if cookie==nil || !cookie.HttpOnly { t.Fatal("session cookie missing or insecure") }
+	defer frontendRequest(h,"POST","/api/admin/logout","{}",cookie)
+	for _, endpoint:=range []string{"/api/admin/me","/api/admin/drive/status","/api/admin/sync/status","/api/admin/performance","/api/admin/resources"} {
+		w=frontendRequest(h,"GET",endpoint,"",cookie)
+		if w.Code!=200 {t.Fatalf("%s: %d %s",endpoint,w.Code,w.Body.String())}
+	}
+	w=frontendRequest(h,"PATCH","/api/admin/resources/"+id,`{"title":"Updated","description":"Updated description","category":"Test","published":false,"featured":false}`,cookie)
+	if w.Code!=200 {t.Fatalf("update: %d %s",w.Code,w.Body.String())}
+	w=frontendRequest(h,"GET","/resources/"+slug,"",nil)
+	if w.Code!=404 || !strings.Contains(w.Body.String(),`id="app"`) || strings.Contains(w.Body.String(),"Updated description") {t.Fatal("unpublished resource page leaks metadata or has wrong status")}
+	w=frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil)
+	if w.Code!=404 {t.Fatal("unpublished resource API is accessible")}
+	w=frontendRequest(h,"POST","/api/admin/logout","{}",cookie)
+	if w.Code!=200 {t.Fatal("logout failed")}
+	w=frontendRequest(h,"GET","/api/admin/me","",cookie)
+	if w.Code!=401 {t.Fatal("logged-out session remains valid")}
+}

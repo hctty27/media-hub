@@ -161,7 +161,7 @@ async function save(id:string,update:ResourceUpdate){
     message("资源设置已保存。");
     void loadList();
   }catch(e){const m=failure(e,signal);if(m)message(m,true)}
-  finally{busyIds.value.delete(id)}
+  finally{if(!signal.aborted)busyIds.value.delete(id)}
 }
 onMounted(check);
 onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});

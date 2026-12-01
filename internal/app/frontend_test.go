@@ -1,0 +1,84 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func frontendRequest(h http.Handler, method, target string, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, target, strings.NewReader(body))
+	if body != "" { r.Header.Set("Content-Type", "application/json") }
+	if cookie != nil { r.AddCookie(cookie) }
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func TestFrontendRoutes(t *testing.T) {
+	a := &App{mux: http.NewServeMux()}
+	a.routes()
+	h := a.Handler()
+	for _, target := range []string{"/", "/videos", "/photos", "/search?q=mountain", "/admin", "/admin/"} {
+		t.Run(target, func(t *testing.T) {
+			w := frontendRequest(h, "GET", target, "", nil)
+			if w.Code != 200 || !strings.Contains(w.Body.String(), `id="app"`) || !strings.Contains(w.Body.String(), `/assets/`) || strings.Contains(w.Body.String(), "{{PAGE_") {
+				t.Fatalf("invalid Vue page: %d %s", w.Code, w.Body.String())
+			}
+			if strings.Contains(w.Header().Get("Cache-Control"), "immutable") || w.Header().Get("Content-Security-Policy") == "" {
+				t.Fatalf("invalid HTML headers: %v", w.Header())
+			}
+		})
+	}
+	w := frontendRequest(h, "GET", "/admin", "", nil)
+	if !strings.Contains(w.Header().Get("Cache-Control"), "no-store") || w.Header().Get("X-Robots-Tag") != "noindex" { t.Fatal("admin page cache or indexing policy incorrect") }
+	for _, target := range []string{"/assets/missing.js", "/api/missing", "/api/admin/unknown", "/unknown", "/admin/unknown", "/styles.css", "/app.js", "/schema.sql", "/assets/", "/web/dist/index.html"} {
+		w := frontendRequest(h, "GET", target, "", nil)
+		if w.Code != 404 || strings.Contains(w.Body.String(), `id="app"`) { t.Errorf("%s: expected 404, got %d", target, w.Code) }
+	}
+	w = frontendRequest(h, "GET", "/api/admin/me", "", nil)
+	if w.Code != 401 || !strings.Contains(w.Header().Get("Content-Type"), "application/json") { t.Fatal("admin API authentication not preserved") }
+	w = frontendRequest(h, "HEAD", "/", "", nil)
+	if w.Code != 200 || w.Body.Len() != 0 { t.Fatal("HEAD HTML invalid") }
+	w = frontendRequest(h, "GET", "/robots.txt", "", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Disallow: /admin") { t.Fatal("robots policy invalid") }
+}
+
+func TestEmbeddedViteAssets(t *testing.T) {
+	a := &App{mux:http.NewServeMux()}
+	a.routes()
+	h := a.Handler()
+	index := frontendRequest(h, "GET", "/", "", nil).Body.String()
+	links := regexp.MustCompile(`(?:src|href)="(/assets/[^"]+)"`).FindAllStringSubmatch(index, -1)
+	if len(links) < 2 { t.Fatalf("missing JS/CSS in generated HTML: %s", index) }
+	for _, link := range links {
+		target := link[1]
+		w := frontendRequest(h, "GET", target, "", nil)
+		if w.Code != 200 || w.Body.Len()==0 || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") { t.Fatalf("invalid asset %s: %d", target, w.Code) }
+		kind := w.Header().Get("Content-Type")
+		if strings.HasSuffix(target,".js") && !strings.Contains(kind,"javascript") { t.Fatalf("invalid JS MIME: %s",kind) }
+		if strings.HasSuffix(target,".css") && !strings.Contains(kind,"text/css") { t.Fatalf("invalid CSS MIME: %s",kind) }
+		r := httptest.NewRequest("GET",target,nil)
+		r.Header.Set("If-None-Match",w.Header().Get("ETag"))
+		cached := httptest.NewRecorder();h.ServeHTTP(cached,r)
+		if cached.Code != http.StatusNotModified { t.Fatalf("ETag validation failed: %d",cached.Code) }
+	}
+	w := frontendRequest(h,"GET","/favicon.svg","",nil)
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"),"image/svg+xml") { t.Fatal("favicon unavailable") }
+}
+
+func TestFrontendMetadataEscape(t *testing.T) {
+	value := renderFrontendHTML([]byte(`<title>{{PAGE_TITLE}}</title><meta content="{{PAGE_DESCRIPTION}}">`),`<script>"x"</script>{{PAGE_DESCRIPTION}}`,`" & <bad>`)
+	if strings.Contains(value,"<script>") || strings.Contains(value,"<bad>") || !strings.Contains(value,"&lt;script&gt;") || !strings.Contains(value,"{{PAGE_DESCRIPTION}}") || !strings.Contains(value,"&amp;") {
+		t.Fatalf("unsafe or recursive substitution: %s",value)
+	}
+}
+
+func responseJSON(t *testing.T, w *httptest.ResponseRecorder, target any) {
+	t.Helper()
+	if w.Code != http.StatusOK { t.Fatalf("HTTP %d: %s",w.Code,w.Body.String()) }
+	if err := json.Unmarshal(w.Body.Bytes(),target); err != nil { t.Fatal(err) }
+}
