@@ -22,7 +22,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
       <h1>这里的内容，<br><em>仅面向成年人。</em></h1>
       <p class="age-gate__description">本网站包含仅限成年用户访问的媒体内容。请确认你已达到所在地区的法定成年年龄，再继续访问。</p>
       <div class="age-gate__actions">
-        <button class="public-button public-button--accent" type="button" @click="enter">我已年满 18 岁，继续 <span aria-hidden="true">→</span></button>
+        <button class="public-button public-button--accent" type="button" @click="enter">我已达到所在地区法定成年年龄，继续 <span aria-hidden="true">→</span></button>
         <button class="public-button public-button--quiet" type="button" :disabled="leaving" @click="leave">我未满 18 岁，离开网站</button>
       </div>
       <p class="age-gate__notice">年龄声明原型：当前仅记录本次浏览会话的自我声明，尚未接入第三方年龄核验服务，不代表已满足所有地区的法定年龄验证要求。</p>
