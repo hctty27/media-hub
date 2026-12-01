@@ -4,6 +4,9 @@
 /logs/
 /dist/
 /tmp/
+/frontend/node_modules/
+/frontend/dist/
+/internal/app/web/dist/
 *.log
 .DS_Store
 .idea/
