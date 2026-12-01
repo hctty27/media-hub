@@ -2,7 +2,7 @@
 
 面向公众的图片 / 视频资源网站。前台公开浏览，后台由管理员登录管理；媒体文件仍保存在 Google Drive，网站通过服务端只读代理提供图片和支持 HTTP Range 的视频播放，不把 Drive OAuth 凭据暴露给访客。
 
-> 当前版本是可部署的第一版 MVP：Go 单体服务 + PostgreSQL + 原生 HTML/CSS/JavaScript。前端静态文件嵌入 Go 二进制，部署只需要一个应用容器；数据库复用服务器已有的 PostgreSQL 容器，本项目不再创建独立数据库容器。
+> 当前生产页面仍由 Go 单体服务提供原生 HTML/CSS/JavaScript；新的前端工程采用 Vue 3 + TypeScript + Vite，正在分阶段迁移。Docker 构建会编译 Vue 前端并将产物嵌入 Go 二进制，但在公开页面和管理后台迁移验收前，线上路由继续使用原有页面。生产部署仍只需要一个应用容器，数据库复用服务器已有的 PostgreSQL 容器。
 
 ## 功能
 
@@ -15,6 +15,23 @@
 - 同步不会自动公开资源。管理员需要逐条编辑标题、描述、分类，并勾选“发布到公开网站”。
 - 图片原图代理、视频 Range 请求代理、公开资源详情 SEO 标题、robots.txt 和 sitemap.xml。
 - Docker Compose、健康检查、CI 和仅手动触发的 GHCR Release 工作流。
+
+## 前端开发（迁移阶段）
+
+新的 Vue 前端工程位于 `frontend/`。当前阶段只建立工程骨架、路由占位页和构建链路，尚未接管生产页面。
+
+本地开发需要 Node.js `^22.18.0 || >=24.12.0`：
+
+```bash
+cd frontend
+npm install
+npm run typecheck
+npm run dev
+```
+
+Vite 默认监听 `http://localhost:5173`，并将 `/api` 请求代理到本机 Go 服务 `http://127.0.0.1:8080`。生产 Docker 构建在 Node 阶段编译 Vue 静态资源，再由 Go 的 `embed` 编入最终二进制；最终镜像不运行 Node.js，也不增加前端容器。
+
+在后续迁移阶段完成并验收前，正式网站仍使用原有前端入口。不要将当前 Vue 占位页视为已完成的业务页面。
 
 ## 生产部署（Ubuntu + Docker Compose）
 
