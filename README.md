@@ -38,7 +38,7 @@ cd media-hub
 ```bash
 docker network inspect my-network
 docker inspect postgres --format '{{range $name, $net := .NetworkSettings.Networks}}{{println $name}}{{end}}'
-docker ps --format 'table {{.Names}}\\t{{.Networks}}' | grep -Ei 'cloudflared|tunnel'
+docker ps --format 'table {{.Names}}\t{{.Networks}}' | grep -Ei 'cloudflared|tunnel'
 ```
 
 如果 PostgreSQL 容器尚未连接 `my-network`，只在未连接时执行：
@@ -211,7 +211,7 @@ Cloudflare Tunnel 容器必须与 `media-hub` 容器共享 `my-network`。不要
 docker compose ps
 docker compose logs -f app
 git pull --ff-only origin main
-docker compose up -d --build
+docker compose up -d --build --remove-orphans
 docker exec postgres pg_dump -U root -d mediahub -Fc > "backups/mediahub-$(date +%F-%H%M%S).dump"
 ```
 
