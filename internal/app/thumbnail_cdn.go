@@ -9,10 +9,36 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strings"
 	"time"
 )
 
 const publicThumbnailPrefix = "/api/public/thumbnails/"
+
+var canonicalThumbnailUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+)
+
+func canonicalThumbnailPath(r *http.Request) bool {
+	resourceID, assetID := r.PathValue("resource"), r.PathValue("id")
+	return canonicalThumbnailUUID.MatchString(resourceID) && canonicalThumbnailUUID.MatchString(assetID) &&
+		r.URL.EscapedPath() == publicThumbnailURL(resourceID, assetID) && r.URL.RawQuery == "" && !r.URL.ForceQuery
+}
 
 func publicThumbnailURL(resourceID, assetID string) string {
 	return publicThumbnailPrefix + url.PathEscape(resourceID) + "/" + url.PathEscape(assetID)
@@ -38,7 +64,7 @@ func (a *App) thumbnailCDNEnabled() bool {
 // bounded thumbnail bytes. All errors and noncanonical requests are no-store.
 func (a *App) publicThumbnail(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	if r.URL.RawQuery != "" || r.URL.ForceQuery {
+	if !canonicalThumbnailPath(r) {
 		http.NotFound(w, r)
 		return
 	}
@@ -56,7 +82,9 @@ func (a *App) publicThumbnail(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "media storage is not connected")
 		return
 	}
-	if !a.serveThumbnail(w, r, client, driveID, version, hint, false, a.thumbnailCDNEnabled()) {
+	origin, _ := url.Parse(a.cfg.PublicBaseURL)
+	edge := a.thumbnailCDNEnabled() && origin != nil && strings.EqualFold(r.Host, origin.Host)
+	if !a.serveThumbnail(w, r, client, driveID, version, hint, false, edge) {
 		http.NotFound(w, r)
 	}
 }

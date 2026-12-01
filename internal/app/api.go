@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+	"github.com/jackc/pgx/v5"
 )
 
 type ResourceCard struct {
@@ -262,23 +264,25 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "title, category or description is invalid")
 		return
 	}
-	tag, err := a.db.Exec(r.Context(), `
+	var resourceID string
+	err := a.db.QueryRow(r.Context(), `
 		UPDATE resources
 		SET title=$2, description=$3, category=$4, published=$5, featured=$6,
 		    metadata_locked=true, updated_at=NOW()
 		WHERE id=$1::uuid
-	`, r.PathValue("id"), input.Title, input.Description, input.Category, input.Published, input.Featured)
+		RETURNING id::text
+	`, r.PathValue("id"), input.Title, input.Description, input.Category, input.Published, input.Featured).Scan(&resourceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "resource not found")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update resource")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "resource not found")
-		return
-	}
 	result := map[string]any{"updated": true}
 	if !input.Published {
-		if err := a.purgeThumbnailPrefix(r.PathValue("id")); err != nil {
+		if err := a.purgeThumbnailPrefix(resourceID); err != nil {
 			result["warning"] = "资源已取消公开，但 CDN 缓存清理失败，请重试保存或手动清理缓存。"
 		}
 	}
