@@ -24,5 +24,11 @@ onUnmounted(() => {
 });
 </script>
 <template>
-  <Teleport to="body"><div class="lightbox" role="dialog" aria-modal="true" aria-label="图片预览" @click.self="emit('close')"><button ref="closeButton" class="lightbox-close" aria-label="关闭" @click="emit('close')">×</button><div class="lightbox-content"><img :src="asset.content_url" :alt="asset.name"></div><div class="lightbox-caption">{{ asset.name }}</div></div></Teleport>
+  <Teleport to="body">
+    <div class="public-lightbox" role="dialog" aria-modal="true" aria-label="图片预览" @click.self="emit('close')">
+      <button ref="closeButton" class="public-lightbox__close" aria-label="关闭预览" @click="emit('close')">×</button>
+      <div class="public-lightbox__content"><img :src="asset.content_url" :alt="asset.name"></div>
+      <div class="public-lightbox__caption">{{ asset.name }}</div>
+    </div>
+  </Teleport>
 </template>
