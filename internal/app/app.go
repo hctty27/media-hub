@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-//go:embed schema.sql web
+//go:embed schema.sql web/dist
 var embedded embed.FS
 
 type SyncState struct {
@@ -103,9 +103,12 @@ func (a *App) routes() {
 
 	a.mux.HandleFunc("GET /sitemap.xml", a.sitemap)
 	a.mux.HandleFunc("GET /robots.txt", a.robots)
-	a.mux.HandleFunc("GET /", a.spa)
+	a.mux.HandleFunc("GET /{$}", a.spa)
+	a.mux.HandleFunc("GET /search", a.spa)
+	a.mux.HandleFunc("GET /favicon.svg", a.frontendAsset)
+	a.mux.HandleFunc("GET /assets/{file...}", a.frontendAsset)
 	a.mux.HandleFunc("GET /admin", a.spa)
-	a.mux.HandleFunc("GET /admin/", a.spa)
+	a.mux.HandleFunc("GET /admin/{$}", a.spa)
 	a.mux.HandleFunc("GET /videos", a.spa)
 	a.mux.HandleFunc("GET /photos", a.spa)
 	a.mux.HandleFunc("GET /resources/{slug}", a.spa)

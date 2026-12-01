@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, RouterLink } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { getResource } from "../api/public";
 import { useRequest } from "../composables/useRequest";
 import { assetKind, formatCount, formatSize } from "../utils/format";
@@ -9,23 +9,37 @@ import ImageLightbox from "../components/ImageLightbox.vue";
 import SectionHeading from "../components/SectionHeading.vue";
 import RequestState from "../components/RequestState.vue";
 const route = useRoute();
+const router = useRouter();
+function goBack(){
+  if (typeof window.history.state?.back === "string") router.back();
+  else void router.push("/");
+}
 const {data:item,loading,error,reload} = useRequest(signal => getResource(String(route.params.slug),signal));
 const shown = ref(24);
+const coverFailed = ref(false);
 const selected = ref<MediaAsset|null>(null);
 const videos = computed(() => item.value?.assets.filter(a => a.mime_type.startsWith("video/")) ?? []);
 const images = computed(() => item.value?.assets.filter(a => a.mime_type.startsWith("image/")) ?? []);
-watch(() => route.params.slug, () => { shown.value=24; selected.value=null; void reload(); }, { immediate:true });
+watch(() => route.params.slug, () => { shown.value=24; selected.value=null; coverFailed.value=false; void reload(); }, { immediate:true });
+watch(item, value => {
+  if (!value) return;
+  document.title = value.title + " — FRAME";
+  const description = value.description || "精选图片、视频与视觉合集。发现值得观看和收藏的内容。";
+  document.querySelector('meta[name="description"]')?.setAttribute("content",description);
+  document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
+  document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);
+});
 </script>
 <template>
   <main class="container">
-    <RouterLink class="detail-back" to="/">← 返回资源列表</RouterLink>
+    <button class="detail-back" @click="goBack">← 返回资源列表</button>
     <RequestState :loading="loading" :error="error" @retry="reload">
       <div v-if="item" class="detail-layout">
-        <div><div class="detail-cover"><img v-if="item.cover_url" :src="item.cover_url" fetchpriority="high" decoding="async" :alt="item.title"><div v-else class="cover-placeholder" style="height:250px">✳</div></div>
+        <div><div class="detail-cover"><img v-if="item.cover_url && !coverFailed" :src="item.cover_url" @error="coverFailed=true" fetchpriority="high" decoding="async" :alt="item.title"><div v-else class="cover-placeholder" style="height:250px">✳</div></div>
         <section class="section"><SectionHeading title="资源内容" :subtitle="item.assets.length+' FILES · '+videos.length+' VIDEOS · '+images.length+' IMAGES'"/>
           <div class="media-grid">
             <article v-for="asset in item.assets.slice(0,shown)" :key="asset.id" class="media-item">
-              <video v-if="asset.mime_type.startsWith('video/')" controls preload="none" playsinline :poster="asset.thumbnail_url"><source :src="asset.content_url" :type="asset.mime_type"></video>
+              <video v-if="asset.mime_type.startsWith('video/')" controls preload="none" playsinline loading="lazy" :poster="asset.thumbnail_url"><source :src="asset.content_url" :type="asset.mime_type"></video>
               <button v-else-if="asset.mime_type.startsWith('image/')" class="media-image-button" :aria-label="'查看原图 '+asset.name" @click="selected=asset"><img :src="asset.thumbnail_url || asset.content_url" :alt="asset.name" loading="lazy" decoding="async"></button>
               <div class="media-caption">{{ asset.name }} · {{ formatSize(asset.size_bytes) }}</div>
             </article>

@@ -13,3 +13,13 @@ export const router = createRouter({
   routes,
   scrollBehavior(_to,_from,savedPosition) { return savedPosition ?? {top:0}; },
 });
+
+router.afterEach((to) => {
+  if (to.name === "resource-detail") return;
+  const titles: Record<string, string> = {home:"FRAME — A place for visual discovery",videos:"视频资源 — FRAME",photos:"图片资源 — FRAME",search:"搜索 — FRAME",admin:"管理后台 — FRAME","not-found":"页面不存在 — FRAME"};
+  document.title = titles[String(to.name)] ?? titles.home!;
+  const description = "精选图片、视频与视觉合集。发现值得观看和收藏的内容。";
+  document.querySelector('meta[name="description"]')?.setAttribute("content",description);
+  document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
+  document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);
+});

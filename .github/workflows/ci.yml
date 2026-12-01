@@ -10,6 +10,20 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: mediahub
+          POSTGRES_PASSWORD: mediahub_test
+          POSTGRES_DB: mediahub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mediahub -d mediahub_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,8 +48,10 @@ jobs:
         run: go mod download
       - name: Verify Go dependencies
         run: go mod verify
-      - name: Test Go
-        run: go test ./...
+      - name: Test Go (including PostgreSQL integration)
+        env:
+          MEDIA_HUB_TEST_DATABASE_URL: postgres://mediahub:mediahub_test@127.0.0.1:5432/mediahub_test?sslmode=disable
+        run: go test -v ./...
       - name: Build Go
         run: go build -trimpath -o /tmp/media-hub ./cmd/mediahub
       - name: Build Docker image

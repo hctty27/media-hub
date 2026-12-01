@@ -2,7 +2,7 @@
 
 面向公众的图片 / 视频资源网站。前台公开浏览，后台由管理员登录管理；媒体文件仍保存在 Google Drive，网站通过服务端只读代理提供图片和支持 HTTP Range 的视频播放，不把 Drive OAuth 凭据暴露给访客。
 
-> 当前生产页面仍由 Go 单体服务提供原生 HTML/CSS/JavaScript；新的前端工程采用 Vue 3 + TypeScript + Vite，正在分阶段迁移。Docker 构建会编译 Vue 前端并将产物嵌入 Go 二进制，但在公开页面和管理后台迁移验收前，线上路由继续使用原有页面。生产部署仍只需要一个应用容器，数据库复用服务器已有的 PostgreSQL 容器。
+> 前端采用 Vue 3 + TypeScript + Vite，后端采用 Go 单体服务 + PostgreSQL。Docker 构建时编译前端，并将静态文件嵌入 Go 二进制；生产环境仅运行一个应用容器，数据库复用服务器已有的 PostgreSQL 容器。
 
 ## 功能
 
@@ -16,9 +16,9 @@
 - 图片原图代理、视频 Range 请求代理、公开资源详情 SEO 标题、robots.txt 和 sitemap.xml。
 - Docker Compose、健康检查、CI 和仅手动触发的 GHCR Release 工作流。
 
-## 前端开发（迁移阶段）
+## 前端开发
 
-新的 Vue 前端工程位于 `frontend/`。Vue 已实现公开首页、图片/视频列表、搜索、分页和资源详情；管理后台已实现登录、Google Drive 授权、同步、资源编辑与性能面板。正式网站仍由旧前端提供，暂未切换生产路由。
+Vue 前端工程位于 `frontend/`。Vue 已实现公开首页、图片/视频列表、搜索、分页和资源详情；管理后台已实现登录、Google Drive 授权、同步、资源编辑与性能面板。所有正式站点路由由 Go 提供 Vue 构建产物。
 
 本地开发需要 Node.js `^22.18.0 || >=24.12.0`：
 
@@ -31,7 +31,17 @@ npm run dev
 
 Vite 默认监听 `http://localhost:5173`，并将 `/api` 请求代理到本机 Go 服务 `http://127.0.0.1:8080`。生产 Docker 构建在 Node 阶段编译 Vue 静态资源，再由 Go 的 `embed` 编入最终二进制；最终镜像不运行 Node.js，也不增加前端容器。
 
-在后续迁移阶段完成并验收前，正式网站仍使用原有前端入口。Vue 公开页面及管理后台可通过 Vite 开发服务器配合现有 Go API 进行验收；本地 HTTP 登录需使用开发环境 COOKIE_SECURE=false，生产环境保持 true。
+本地直接执行 Go 编译或测试前，必须先构建并复制前端产物（Docker 与 CI 自动处理）：
+
+```bash
+(cd frontend && npm ci && npm run build)
+mkdir -p internal/app/web/dist
+cp -a frontend/dist/. internal/app/web/dist/
+go test ./...
+go build ./cmd/mediahub
+```
+
+Vue 公开页面及管理后台可通过 Vite 开发服务器配合现有 Go API 进行验收；本地 HTTP 登录需使用开发环境 COOKIE_SECURE=false，生产环境保持 true。
 
 ## 生产部署（Ubuntu + Docker Compose）
 
