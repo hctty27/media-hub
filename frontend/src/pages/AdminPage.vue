@@ -257,12 +257,27 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
           <div class="admin-heading"><div><h1>{{tabTitle}}</h1><p class="muted">{{tab==='overview'?'管理媒体资源、数据源和系统状态':tab==='resources'?'浏览、编辑和发布媒体资源':tab==='categories'?'查看全库分类与资源数量':tab==='sync'?'查看最近同步任务状态':tab==='drive'?'管理 Google Drive 授权和同步目录':'查看本进程传输与缓存指标'}}</p></div><RouterLink v-if="tab==='overview'" class="btn btn-primary" :to="{name:'admin',query:{tab:'resources'}}">管理资源 →</RouterLink></div>
           <div v-if="notice" class="notice" :class="{error:noticeError}" :role="noticeError?'alert':'status'">{{notice}} <button class="admin-dismiss" aria-label="关闭通知" @click="notice=''">×</button></div>
           <template v-if="tab==='overview'">
-            <div class="admin-metrics">
-              <div class="admin-metric"><span>资源数量（{{applied||statusFilter||categoryFilter||kindFilter?'当前筛选':'全部'}}）</span><strong>{{resources?.total??'—'}}</strong><small>资源目录</small></div>
+            <AdminSkeleton v-if="pageBusy&&!resources" variant="metrics" :count="4"/>
+            <div v-else class="admin-metrics">
+              <div class="admin-metric"><span>资源总量</span><strong>{{resources?.total??'—'}}</strong><small>全部资源目录</small></div>
               <div class="admin-metric"><span>Google Drive</span><strong>{{drive?(drive.connected?'已连接':'未连接'):'—'}}</strong><small>数据源状态</small></div>
               <div class="admin-metric"><span>同步状态</span><strong>{{sync?(sync.running?'同步中':sync.last_error?'失败':sync.finished_at&&!sync.finished_at.startsWith('0001-')?'已完成':'未运行'):'—'}}</strong><small>最近一次任务</small></div>
               <div class="admin-metric"><span>回源响应头延迟</span><strong>{{performance?performance.average_upstream_ms+' ms':'—'}}</strong><small>进程启动后平均值</small></div>
             </div>
+            <section class="admin-card admin-recent-card">
+              <div class="section-head"><div><h2>最近更新</h2><p class="muted">按最近修改时间排列</p></div><RouterLink class="admin-inline-link" :to="{name:'admin',query:{tab:'resources'}}">全部资源 <AdminIcon name="chevron" :size="15"/></RouterLink></div>
+              <AdminSkeleton v-if="pageBusy&&!resources" variant="rows" :count="3"/>
+              <div v-else-if="resources?.items.length" class="admin-recent-list">
+                <button v-for="item in resources.items.slice(0,5)" :key="item.id" class="admin-recent-row" @click="openEditor(item)">
+                  <img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt="" class="admin-thumb">
+                  <span v-else class="admin-thumb admin-recent-placeholder"><AdminIcon name="image" :size="19"/></span>
+                  <span class="admin-recent-copy"><strong>{{item.title}}</strong><small>{{item.category}} · {{item.asset_count}} 个文件 · {{item.views}} 次浏览</small></span>
+                  <span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span>
+                  <AdminIcon name="edit" :size="16"/>
+                </button>
+              </div>
+              <AdminEmptyState v-else title="还没有资源" description="连接 Google Drive 并完成首次同步后，资源会显示在这里。" icon="resources"/>
+            </section>
             <section class="admin-card"><h2>快捷操作</h2><div class="admin-shortcuts"><RouterLink v-for="item in tabs.slice(1)" :key="item.id" :to="{name:'admin',query:{tab:item.id}}"><AdminIcon :name="item.icon" :size="18"/><strong>{{item.label}}</strong><AdminIcon name="chevron" :size="16"/></RouterLink></div></section>
             <PerformancePanel :value="performance" :error="perfError" :busy="perfBusy" @refresh="refreshPerformance"/>
           </template>
