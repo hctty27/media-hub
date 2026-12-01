@@ -30,4 +30,4 @@ The generated static files are written to `frontend/dist`. The Docker build copi
 
 ## Migration boundary
 
-The public pages (home, videos, photos, search and resource detail) now use Vue and the existing public API. Admin remains a placeholder in Vite development. The Go-served legacy frontend still handles all production URLs until the admin migration and full regression verification.
+The public pages (home, videos, photos, search and resource detail) now use Vue and the existing public API. The admin page now uses Vue for login, Drive authorization, resource editing, sync and performance. The Go-served legacy frontend still handles all production URLs until the final cutover and full regression verification. For local HTTP login, use a development Go configuration with COOKIE_SECURE=false; never change the production setting.

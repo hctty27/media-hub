@@ -1,0 +1,19 @@
+import { apiRequest } from "./client";
+import type { ResourcePage } from "../types/resource";
+import type { DriveStatus, Performance, ResourceUpdate, SyncStatus } from "../types/admin";
+const base = "/api/admin";
+const post = <T>(path: string, payload: unknown, signal?: AbortSignal) =>
+  apiRequest<T>(base + path, {method:"POST",body:JSON.stringify(payload),signal});
+export const getSession = (signal?: AbortSignal) => apiRequest<{authenticated:boolean}>(base+"/me",{signal});
+export const login = (password: string,signal?: AbortSignal) => post<{authenticated:boolean}>("/login",{password},signal);
+export const logout = (signal?: AbortSignal) => post<{authenticated:boolean}>("/logout",{},signal);
+export const getDrive = (signal?: AbortSignal) => apiRequest<DriveStatus>(base+"/drive/status",{signal});
+export const disconnectDrive = (signal?: AbortSignal) => post<{connected:boolean}>("/drive/disconnect",{},signal);
+export const saveRoot = (folder_id:string,signal?: AbortSignal) => post<{saved:boolean}>("/settings/root-folder",{folder_id},signal);
+export const startSync = (signal?: AbortSignal) => post<{started:boolean}>("/sync",{},signal);
+export const getSync = (signal?: AbortSignal) => apiRequest<SyncStatus>(base+"/sync/status",{signal});
+export const getPerformance = (signal?: AbortSignal) => apiRequest<Performance>(base+"/performance",{signal});
+export const getAdminResources = (q:string,offset:number,signal?:AbortSignal) =>
+  apiRequest<ResourcePage>(base+"/resources?"+new URLSearchParams({q,offset:String(offset),limit:"30"}),{signal});
+export const updateResource = (id:string,update:ResourceUpdate,signal?:AbortSignal) =>
+  apiRequest<{updated:boolean}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});
