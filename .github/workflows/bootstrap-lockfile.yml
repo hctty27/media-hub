@@ -1,0 +1,26 @@
+name: Bootstrap frontend lockfile
+on:
+  push:
+    branches: [feat/vue3-frontend-foundation]
+    paths: [.github/workflows/bootstrap-lockfile.yml]
+permissions:
+  contents: write
+jobs:
+  lock:
+    if: github.ref == 'refs/heads/feat/vue3-frontend-foundation'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.12.0"
+      - name: Generate lockfile
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile to migration branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          git diff --cached --quiet || git commit -m "build: lock frontend dependencies"
+          git push origin HEAD:feat/vue3-frontend-foundation
