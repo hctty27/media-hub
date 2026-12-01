@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -21,6 +22,8 @@ type Config struct {
 	GoogleRedirectURL  string
 	GoogleRootFolderID string
 	PublicBaseURL      string
+	CloudflareZoneID string
+	CloudflareCachePurgeToken string
 }
 
 func LoadConfig() (Config, error) {
@@ -35,6 +38,8 @@ func LoadConfig() (Config, error) {
 		GoogleRedirectURL:  strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URL")),
 		GoogleRootFolderID: strings.TrimSpace(os.Getenv("GOOGLE_ROOT_FOLDER_ID")),
 		PublicBaseURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/"),
+		CloudflareZoneID: strings.TrimSpace(os.Getenv("CLOUDFLARE_ZONE_ID")),
+		CloudflareCachePurgeToken: strings.TrimSpace(os.Getenv("CLOUDFLARE_CACHE_PURGE_TOKEN")),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -65,6 +70,18 @@ func LoadConfig() (Config, error) {
 	}
 	if cfg.GoogleClientID != "" && cfg.GoogleRedirectURL == "" {
 		return Config{}, fmt.Errorf("GOOGLE_REDIRECT_URL is required when Google OAuth is configured")
+	}
+	if (cfg.CloudflareZoneID == "") != (cfg.CloudflareCachePurgeToken == "") {
+		return Config{}, fmt.Errorf("CLOUDFLARE_ZONE_ID and CLOUDFLARE_CACHE_PURGE_TOKEN must be configured together")
+	}
+	if cfg.CloudflareZoneID != "" {
+		if decoded, err := hex.DecodeString(cfg.CloudflareZoneID); err != nil || len(decoded) != 16 {
+			return Config{}, fmt.Errorf("CLOUDFLARE_ZONE_ID must be a 32-character hexadecimal zone ID")
+		}
+		u, err := url.Parse(cfg.PublicBaseURL)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.Port() != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+			return Config{}, fmt.Errorf("Cloudflare thumbnail caching requires PUBLIC_BASE_URL to be an HTTPS origin without path or query")
+		}
 	}
 	return cfg, nil
 }
