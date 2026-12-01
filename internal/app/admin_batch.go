@@ -54,6 +54,18 @@ func (a *App) adminBatchResources(w http.ResponseWriter, r *http.Request) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil { writeError(w,500,"could not begin update"); return }
 	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `SELECT id::text FROM resources WHERE id=ANY($1::text[]::uuid[]) FOR UPDATE`, in.IDs)
+	if err != nil { writeError(w,500,"could not load resources for update"); return }
+	ids := make([]string,0,len(in.IDs))
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil { rows.Close(); writeError(w,500,"could not read resources for update"); return }
+		ids = append(ids,id)
+	}
+	rowsErr := rows.Err()
+	rows.Close()
+	if rowsErr != nil { writeError(w,500,"could not read resources for update"); return }
+	if len(ids)!=len(in.IDs) { writeError(w,404,"one or more resources not found"); return }
 	tag, err := tx.Exec(ctx, `UPDATE resources SET
 		published=COALESCE($2::boolean,published), featured=COALESCE($3::boolean,featured),
 		category=COALESCE($4::text,category), metadata_locked=true, updated_at=NOW()
@@ -61,7 +73,15 @@ func (a *App) adminBatchResources(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeError(w,500,"could not update resources"); return }
 	if tag.RowsAffected()!=int64(len(in.IDs)) { writeError(w,404,"one or more resources not found"); return }
 	if tx.Commit(ctx)!=nil { writeError(w,500,"could not commit update"); return }
-	writeJSON(w,200,map[string]any{"updated":tag.RowsAffected()})
+	result := map[string]any{"updated":tag.RowsAffected()}
+	// Unpublishing must invalidate shared edge thumbnails. Purge only this
+	// MediaHub thumbnail URL prefix, never the entire Cloudflare zone.
+	if in.Published!=nil && !*in.Published {
+		if err := a.purgeThumbnailPrefix(""); err != nil {
+			result["warning"] = "资源已下架，但 CDN 缩略图缓存清理失败，请手动清理 MediaHub 缩略图缓存。"
+		}
+	}
+	writeJSON(w,200,result)
 }
 
 func (a *App) adminRenameCategory(w http.ResponseWriter, r *http.Request) {
