@@ -136,7 +136,7 @@ async function logout(){
 async function driveAction(action:()=>Promise<unknown>,success:string,onSuccess?:()=>void){
   if(driveBusy.value)return;
   const signal=scope.signal;driveBusy.value=true;
-  try{await action();if(!signal.aborted){onSuccess?.();message(success)}}
+  try{const result=await action();if(!signal.aborted){onSuccess?.();const warning=typeof result==="object" && result!==null && "warning" in result && typeof result.warning==="string" ? result.warning : "";message(warning || success,!!warning)}}
   catch(e){const m=failure(e,signal);if(m)message(m,true)}
   finally{if(!signal.aborted)driveBusy.value=false}
 }
@@ -155,10 +155,10 @@ async function save(id:string,update:ResourceUpdate){
   if(busyIds.value.has(id))return;
   const signal=scope.signal;busyIds.value.add(id);
   try{
-    await api.updateResource(id,update,signal);
+    const result=await api.updateResource(id,update,signal);
     if(signal.aborted)return;
     if(resources.value)resources.value={...resources.value,items:resources.value.items.map(item=>item.id===id?{...item,...update}:item)};
-    message("资源设置已保存。");
+    message(result.warning || "资源设置已保存。",!!result.warning);
     void loadList();
   }catch(e){const m=failure(e,signal);if(m)message(m,true)}
   finally{if(!signal.aborted)busyIds.value.delete(id)}

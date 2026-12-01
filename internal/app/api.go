@@ -161,7 +161,7 @@ func scanResourceCard(row rowScanner) (ResourceCard, error) {
 		&item.AssetCount, &item.ImageCount, &item.VideoCount,
 	)
 	if err == nil && coverID != nil && *coverID != "" {
-		item.CoverURL = "/api/public/assets/" + *coverID + "/content?thumbnail=1"
+		item.CoverURL = publicThumbnailURL(item.ID, *coverID)
 	}
 	return item, err
 }
@@ -197,8 +197,8 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		item.ContentURL = "/api/public/assets/" + item.ID + "/content"
-		if thumbnail != "" {
-			item.ThumbnailURL = item.ContentURL + "?thumbnail=1"
+		if thumbnail != "" || strings.HasPrefix(item.MimeType, "image/") || strings.HasPrefix(item.MimeType, "video/") {
+			item.ThumbnailURL = publicThumbnailURL(card.ID, item.ID)
 		}
 		assets = append(assets, item)
 	}
@@ -276,7 +276,13 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "resource not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"updated": true})
+	result := map[string]any{"updated": true}
+	if !input.Published {
+		if err := a.purgeThumbnailPrefix(r.PathValue("id")); err != nil {
+			result["warning"] = "资源已取消公开，但 CDN 缓存清理失败，请重试保存或手动清理缓存。"
+		}
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *App) adminDriveStatus(w http.ResponseWriter, r *http.Request) {
@@ -338,19 +344,25 @@ func (a *App) adminDriveCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not securely save Google credentials")
 		return
 	}
+	_ = a.purgeThumbnailPrefix("")
 	http.Redirect(w, r, "/admin?drive=connected", http.StatusFound)
 }
 
 func (a *App) adminDriveDisconnect(w http.ResponseWriter, r *http.Request) {
 	a.driveMu.Lock()
-	defer a.driveMu.Unlock()
 	_, err := a.db.Exec(r.Context(), `DELETE FROM drive_credentials WHERE id=1`)
 	if err != nil {
+		a.driveMu.Unlock()
 		writeError(w, http.StatusInternalServerError, "could not disconnect Google Drive")
 		return
 	}
 	a.resetDriveClientLocked()
-	writeJSON(w, http.StatusOK, map[string]any{"connected": false})
+	a.driveMu.Unlock()
+	result := map[string]any{"connected": false}
+	if err := a.purgeThumbnailPrefix(""); err != nil {
+		result["warning"] = "已断开授权，但 CDN 缓存清理失败，请手动清理缓存。"
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *App) adminSetRootFolder(w http.ResponseWriter, r *http.Request) {
@@ -391,6 +403,11 @@ func (a *App) adminStartSync(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 		result, err := a.syncDrive(ctx)
+		// Stable thumbnail URLs must be invalidated after metadata changes, even on partial sync.
+		purgeErr := a.purgeThumbnailPrefix("")
+		if err == nil && purgeErr != nil {
+			err = fmt.Errorf("Drive sync completed, but CDN thumbnail purge failed; retry sync or purge manually")
+		}
 		a.syncMu.Lock()
 		a.syncState.Running = false
 		a.syncState.FinishedAt = time.Now().UTC()

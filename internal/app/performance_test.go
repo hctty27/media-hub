@@ -2,6 +2,7 @@ package app
 
 import (
  "net/http/httptest"
+ "strings"
  "testing"
  "time"
 )
@@ -15,6 +16,12 @@ func TestThumbnailCacheBounded(t *testing.T) {
  if _,ok:=c.get("expired");ok {t.Fatal("expired entry served")}
  c.clear()
  if c.size()!=0 {t.Fatal("clear failed")}
+}
+func TestThumbnailCachePolicy(t *testing.T) {
+ if got:=thumbnailCacheControl(true,true);got!="private, no-store"{t.Fatal(got)}
+ if got:=thumbnailCacheControl(false,false);got!="private, no-cache"{t.Fatal(got)}
+ if got:=thumbnailCacheControl(false,true);!strings.Contains(got,"s-maxage=300") || !strings.Contains(got,"max-age=0"){t.Fatal(got)}
+ if got:=publicThumbnailURL("resource","asset");got!="/api/public/thumbnails/resource/asset"{t.Fatal(got)}
 }
 func TestPageParams(t *testing.T) {
  for _,tc:=range []struct{query string; limit,offset int}{

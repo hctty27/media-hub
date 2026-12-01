@@ -271,3 +271,5 @@ docker exec postgres pg_dump -U root -d mediahub -Fc > "backups/mediahub-$(date 
 ## 性能优化
 
 复用 Google Drive OAuth 客户端和连接池，刷新令牌加密持久化；缩略图使用 32 MiB 有界内存 LRU 缓存（24 小时有效期，单条最多 1 MiB），短期缩略图链接失败后重新获取。原文件仍以 HTTP Range 流式读取，不落盘。公开列表每页 24 条，后台每页 30 条，详情分批展示，视频默认不预加载。后台提供进程级性能计数。
+
+公开缩略图 CDN 使用独立 `/api/public/thumbnails/{resource}/{asset}` 路径，原图及后台不进入共享缓存。配置方式、撤销公开的边界及验证步骤见 [Cloudflare 缩略图缓存](docs/CLOUDFLARE_THUMBNAILS.md)。

@@ -85,6 +85,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /api/public/resources", a.publicResources)
 	a.mux.HandleFunc("GET /api/public/resources/{slug}", a.publicResource)
 	a.mux.HandleFunc("GET /api/public/assets/{id}/content", a.publicAssetContent)
+	a.mux.HandleFunc("GET /api/public/thumbnails/{resource}/{id}", a.publicThumbnail)
 
 	a.mux.HandleFunc("POST /api/admin/login", a.adminLogin)
 	a.mux.Handle("POST /api/admin/logout", a.requireAdmin(http.HandlerFunc(a.adminLogout)))
