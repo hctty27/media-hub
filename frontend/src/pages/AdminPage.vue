@@ -26,9 +26,11 @@ try {
 watch(view,v=>{try{localStorage.setItem("mediahub-admin-view",v)}catch{}});
 watch(theme,v=>{try{localStorage.setItem("mediahub-admin-theme",v)}catch{}});
 const editing=ref<string|null>(null);
+const editorError=ref("");
 const editor=ref<HTMLDialogElement|null>(null);
 const selected=computed(()=>resources.value?.items.find(r=>r.id===editing.value));
 async function openEditor(item:ResourceCard){
+  editorError.value="";
   editing.value=item.id;
   await nextTick();
   if(editor.value&&!editor.value.open)editor.value.showModal();
@@ -177,6 +179,7 @@ function search(){applied.value=query.value.trim();offset.value=0;void loadList(
 function changePage(value:number){offset.value=value;void loadList()}
 async function save(id:string,update:ResourceUpdate){
   if(busyIds.value.has(id))return;
+  editorError.value="";
   const signal=scope.signal;busyIds.value.add(id);
   try{
     await api.updateResource(id,update,signal);
@@ -185,7 +188,7 @@ async function save(id:string,update:ResourceUpdate){
     message("资源设置已保存。");
     closeEditor();
     void loadList();
-  }catch(e){const m=failure(e,signal);if(m)message(m,true)}
+  }catch(e){const m=failure(e,signal);if(m){editorError.value=m;message(m,true)}}
   finally{if(!signal.aborted)busyIds.value.delete(id)}
 }
 onMounted(check);
@@ -242,7 +245,7 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
           </section>
         </main>
       </div>
-      <dialog ref="editor" class="admin-drawer" @close="editing=null" @cancel="closeEditor"><div v-if="selected"><div class="admin-drawer-head"><h2>编辑资源</h2><button class="btn" aria-label="关闭编辑" @click="closeEditor">×</button></div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" expanded @save="save"/></div></dialog>
+      <dialog ref="editor" class="admin-drawer" @close="editing=null" @cancel="closeEditor"><div v-if="selected"><div class="admin-drawer-head"><h2>编辑资源</h2><button class="btn" aria-label="关闭编辑" @click="closeEditor">×</button></div><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" expanded @save="save"/></div></dialog>
     </div>
   </div>
 </template>
