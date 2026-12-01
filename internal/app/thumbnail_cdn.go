@@ -16,23 +16,7 @@ import (
 
 const publicThumbnailPrefix = "/api/public/thumbnails/"
 
-var canonicalThumbnailUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}package app
-
-import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"fmt"
-	"io"
-	"log"
-	"net/http"
-	"net/url"
-	"regexp"
-	"strings"
-	"time"
-)
-
-)
+var canonicalThumbnailUUID = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 func canonicalThumbnailPath(r *http.Request) bool {
 	resourceID, assetID := r.PathValue("resource"), r.PathValue("id")
