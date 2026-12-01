@@ -59,3 +59,11 @@
 @media(prefers-reduced-motion:reduce){.admin-skeleton i,.admin-skeleton b,.admin-skeleton small,.admin-skeleton em{animation:none}.admin-v2 *{scroll-behavior:auto!important;transition:none!important}}
 @media(max-width:850px){.admin-v2 .admin-batchbar{top:116px}.admin-v2 .admin-drawer-head{top:-18px}.admin-login-card{padding:24px}}
 @media(max-width:440px){.admin-v2 .admin-filters select{flex:1;min-width:calc(50% - 6px)}.admin-v2 .admin-batchbar{top:130px}.admin-login-card{padding:22px}}
+
+.admin-v2 .admin-confirm{width:min(440px,calc(100% - 32px));padding:26px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 80px #00000025}
+.admin-v2 .admin-confirm::backdrop{background:#080b10a8;backdrop-filter:blur(3px)}
+.admin-confirm form{display:grid;gap:12px}.admin-confirm-mark{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);font-size:19px;font-weight:700;color:var(--muted)}.admin-confirm-mark.danger{background:color-mix(in srgb,var(--danger) 10%,var(--panel));color:var(--danger);border-color:color-mix(in srgb,var(--danger) 30%,var(--line))}
+.admin-v2 .admin-confirm h2{font-size:18px;margin:3px 0 0}.admin-v2 .admin-confirm p{font-size:13px;color:var(--muted);line-height:1.7;margin:0}.admin-v2 .admin-confirm-actions{justify-content:flex-end;margin-top:8px}.admin-v2 .admin-confirm .btn-danger{background:var(--danger);border-color:var(--danger);color:white}.admin-v2 .admin-confirm .btn-danger:hover{filter:brightness(1.08)}
+.admin-v2 .admin-login-screen{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:14px}.admin-v2 .admin-login-screen>.admin-back{display:inline-flex;align-items:center;gap:7px}
+.admin-v2 .admin-nav a svg{flex-shrink:0}.admin-v2 .admin-shortcuts a svg:last-child{margin-left:auto;color:var(--muted)}.admin-v2 .admin-view-switch button{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:850px){.admin-v2 .admin-confirm{padding:22px}}
