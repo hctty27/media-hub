@@ -49,7 +49,31 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	for _, c:=range w.Result().Cookies(){if c.Name==sessionCookieName{cookie=c}}
 	if cookie==nil || !cookie.HttpOnly { t.Fatal("session cookie missing or insecure") }
 	defer frontendRequest(h,"POST","/api/admin/logout","{}",cookie)
-	for _, endpoint:=range []string{"/api/admin/me","/api/admin/drive/status","/api/admin/sync/status","/api/admin/performance","/api/admin/resources"} {
+	// Filter and count must agree across the complete resource catalog.
+	var filtered struct{Items []ResourceCard;Total int}
+	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=published&kind=image&category="+url.QueryEscape("测试分类"),"",cookie),&filtered)
+	found:=false
+	for _,item:=range filtered.Items{if item.ID==id{found=true}}
+	if !found||filtered.Total<1{t.Fatal("admin global filter omitted matching resource")}
+	batchBody:=`{"ids":["`+id+`"],"published":false,"category":"Batch category"}`
+	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,nil)
+	if w.Code!=401{t.Fatalf("unauthenticated batch: %d",w.Code)}
+	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",`{"ids":["`+id+`","`+randomUUID()+`"],"published":false}`,cookie)
+	if w.Code!=404{t.Fatalf("missing batch resource: %d %s",w.Code,w.Body.String())}
+	var published bool
+	if err:=a.db.QueryRow(ctx,`SELECT published FROM resources WHERE id=$1`,id).Scan(&published);err!=nil||!published{t.Fatal("batch update did not roll back")}
+	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,cookie)
+	if w.Code!=200{t.Fatalf("batch update: %d %s",w.Code,w.Body.String())}
+	var dbCategory string
+	var dbPublished bool
+	if err:=a.db.QueryRow(ctx,`SELECT category,published FROM resources WHERE id=$1`,id).Scan(&dbCategory,&dbPublished);err!=nil{t.Fatal(err)}
+	if dbCategory!="Batch category"||dbPublished{t.Fatalf("batch persisted unexpected values: category=%q published=%v",dbCategory,dbPublished)}
+	filtered=struct{Items []ResourceCard;Total int}{}
+	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Batch%20category&kind=image","",cookie),&filtered)
+	found=false
+	for _,item:=range filtered.Items{if item.ID==id&&item.Category=="Batch category"&&!item.Published{found=true}}
+	if !found{t.Fatalf("batch change missing from filtered list: total=%d items=%+v",filtered.Total,filtered.Items)}
+	for _, endpoint:=range []string{"/api/admin/me","/api/admin/drive/status","/api/admin/sync/status","/api/admin/performance","/api/admin/resources","/api/admin/categories"} {
 		w=frontendRequest(h,"GET",endpoint,"",cookie)
 		if w.Code!=200 {t.Fatalf("%s: %d %s",endpoint,w.Code,w.Body.String())}
 	}
