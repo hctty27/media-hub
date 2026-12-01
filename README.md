@@ -133,11 +133,27 @@ chmod 700 backups
 
 本项目不再需要 `POSTGRES_PASSWORD`，也不再使用项目目录下的 `data/postgres`。
 
+### GHCR 镜像发布与权限
+
+生产部署不在服务器上构建镜像。首次部署前，先在 GitHub 仓库的 **Actions → Release → Run workflow** 中选择 `main` 分支并手动运行；验证通过后会发布：
+
+- `ghcr.io/hctty27/media-hub:latest`
+- `ghcr.io/hctty27/media-hub:sha-<commit>`
+
+GHCR 新建的 Container package 默认是 Private。首次发布后，打开仓库的 **Packages → media-hub → Package settings → Change visibility**，将可见性改为 **Public**，服务器即可匿名拉取，不需要保存 GitHub Token。若希望保持 Private，则先使用具有 `read:packages` 权限的 Personal Access Token (classic) 登录：
+
+```bash
+echo "$GHCR_TOKEN" | docker login ghcr.io -u hctty27 --password-stdin
+```
+
+不要把 Token 写入仓库或提交到 Git。
+
 ### 4. 检查并启动
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build --remove-orphans
+docker compose pull app
+docker compose up -d --remove-orphans
 docker compose ps
 ```
 
@@ -195,7 +211,7 @@ Cloudflare Tunnel 容器必须与 `media-hub` 容器共享 `my-network`。不要
 2. 创建 OAuth Client ID，类型选择 Web application。
 3. 在 Authorized redirect URIs 中添加：`https://media.hcsi.cc/api/admin/drive/callback`。
 4. 把 Client ID、Client Secret 填入服务器 `.env`。
-5. 重建应用容器：`docker compose up -d --build app`。
+5. 重建应用容器：`docker compose up -d app`。
 6. 登录网站 `/admin`，点击“连接 Google Drive”，使用拥有目标目录访问权限的 Google 账号授权。
 7. 将 Drive 根文件夹 ID 填入后台并保存，然后开始同步。
 
@@ -238,7 +254,8 @@ Cloudflare Tunnel 容器必须与 `media-hub` 容器共享 `my-network`。不要
 docker compose ps
 docker compose logs -f app
 git pull --ff-only origin main
-docker compose up -d --build --remove-orphans
+docker compose pull app
+docker compose up -d --remove-orphans
 docker exec postgres pg_dump -U root -d mediahub -Fc > "backups/mediahub-$(date +%F-%H%M%S).dump"
 ```
 

@@ -1,9 +1,6 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: media-hub:local
+    image: ghcr.io/hctty27/media-hub:latest
     container_name: media-hub
     restart: unless-stopped
     environment:
