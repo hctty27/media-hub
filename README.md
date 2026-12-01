@@ -2,7 +2,7 @@
 
 面向公众的图片 / 视频资源网站。前台公开浏览，后台由管理员登录管理；媒体文件仍保存在 Google Drive，网站通过服务端只读代理提供图片和支持 HTTP Range 的视频播放，不把 Drive OAuth 凭据暴露给访客。
 
-> 当前版本是可部署的第一版 MVP：Go 单体服务 + PostgreSQL + 原生 HTML/CSS/JavaScript。前端静态文件嵌入 Go 二进制，部署只需要一个应用容器和一个数据库容器。
+> 当前版本是可部署的第一版 MVP：Go 单体服务 + PostgreSQL + 原生 HTML/CSS/JavaScript。前端静态文件嵌入 Go 二进制，部署只需要一个应用容器；数据库复用服务器已有的 PostgreSQL 容器，本项目不再创建独立数据库容器。
 
 ## 功能
 
@@ -18,7 +18,7 @@
 
 ## 生产部署（Ubuntu + Docker Compose）
 
-本项目建议部署到 `/home/project/media-hub`，并复用服务器已有的 Docker 外部网络 `my-network`。应用容器连接 `internal` 和 `my-network`；PostgreSQL 只连接 `internal`。不映射宿主机端口，Cloudflare Tunnel 可通过容器名 `media-hub:8080` 访问应用。
+本项目建议部署到 `/home/project/media-hub`，并复用服务器已有的 PostgreSQL 容器 `postgres` 和 Docker 外部网络 `my-network`。Media Hub 使用独立数据库 `mediahub`，通过 `postgres:5432` 连接；应用容器和 PostgreSQL 容器都连接 `my-network`。本项目不创建 PostgreSQL 容器，也不映射应用宿主机端口，Cloudflare Tunnel 可通过容器名 `media-hub:8080` 访问应用。
 
 ### 1. 获取项目
 
@@ -33,37 +33,60 @@ cd media-hub
 
 ### 2. 检查 Docker 网络
 
+确认服务器现有的 PostgreSQL 容器和 Cloudflare Tunnel 容器都连接到外部网络 `my-network`：
+
 ```bash
 docker network inspect my-network
+docker inspect postgres --format '{{range $name, $net := .NetworkSettings.Networks}}{{println $name}}{{end}}'
 docker ps --format 'table {{.Names}}\\t{{.Networks}}' | grep -Ei 'cloudflared|tunnel'
 ```
 
-确保运行 Cloudflare Tunnel 的容器也连接了 `my-network`。如果网络不存在，先确认没有拼错现有网络名称，再创建：
+如果 PostgreSQL 容器尚未连接 `my-network`，只在未连接时执行：
 
 ```bash
-docker network create my-network
+docker network connect my-network postgres
 ```
 
-### 3. 创建环境配置和数据目录
+Cloudflare Tunnel 容器也必须连接 `my-network`，以便通过 `http://media-hub:8080` 访问应用。不要重复连接已经存在的网络。
+
+### 3. 创建数据库和环境配置
+
+在服务器现有 PostgreSQL 容器中创建独立数据库。继续使用现有的 PostgreSQL 用户 `root`，不创建新用户：
 
 ```bash
-mkdir -p data/postgres backups logs
+if [ "$(docker exec postgres psql -U root -d root -tAc "SELECT 1 FROM pg_database WHERE datname='mediahub'")" != "1" ]; then
+  docker exec postgres createdb -U root -O root mediahub
+else
+  echo "数据库 mediahub 已存在，跳过创建"
+fi
+```
+
+创建应用配置目录并复制模板：
+
+```bash
+mkdir -p backups logs
 cp .env.example .env
 ```
 
-生成三个不同的随机值：
+生成两个不同的应用密钥：
 
 ```bash
-openssl rand -hex 24
 openssl rand -hex 24
 openssl rand -hex 32
 ```
 
 按顺序将输出分别填入 `.env` 的：
 
-- `POSTGRES_PASSWORD`
 - `ADMIN_PASSWORD`
 - `APP_ENCRYPTION_KEY`
+
+同时配置数据库连接，使用现有 PostgreSQL 容器的 root 密码：
+
+```dotenv
+DATABASE_URL=postgres://root:URL_ENCODED_ROOT_PASSWORD@postgres:5432/mediahub?sslmode=disable
+```
+
+将 `URL_ENCODED_ROOT_PASSWORD` 替换为实际密码；密码中的 `@`、`#`、`/`、`$` 等保留字符必须进行 URL 编码。不要把真实密码提交到 Git。
 
 保留以下公开站点配置：
 
@@ -81,28 +104,40 @@ chmod 600 .env
 chmod 700 backups
 ```
 
+本项目不再需要 `POSTGRES_PASSWORD`，也不再使用项目目录下的 `data/postgres`。
+
 ### 4. 检查并启动
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d --build --remove-orphans
 docker compose ps
 ```
 
-查看日志：
+查看应用日志：
 
 ```bash
-docker compose logs --tail=100 postgres
 docker compose logs --tail=100 app
 ```
 
-检查应用健康接口：
+检查应用健康接口和共享 PostgreSQL：
 
 ```bash
 docker compose exec app wget -qO- http://127.0.0.1:8080/api/health
+docker exec postgres pg_isready -U root -d mediahub
 ```
 
-PostgreSQL 数据保存在项目目录的 `data/postgres`，不是 Docker 命名卷。不要删除该目录。
+应用首次连接空的 `mediahub` 数据库时，会自动执行内置 `schema.sql` 创建业务表和索引。
+
+`--remove-orphans` 会清理本 Compose 项目中已不再定义的旧 PostgreSQL 服务容器。确认应用健康后，如果旧数据库数据确定不再需要，可检查并删除旧数据目录：
+
+```bash
+docker ps -a --filter name=media-hub-postgres
+# 确认旧容器已不存在且不再挂载该目录后：
+rm -rf /home/project/media-hub/data/postgres
+```
+
+不要删除服务器共享 PostgreSQL 自己的数据目录（例如 `/home/server/docker/postgres`）。
 
 ### 5. 配置 Cloudflare Tunnel
 
@@ -177,7 +212,7 @@ docker compose ps
 docker compose logs -f app
 git pull --ff-only origin main
 docker compose up -d --build
-docker compose exec -T postgres pg_dump -U mediahub mediahub > "backups/mediahub-$(date +%F-%H%M%S).sql"
+docker exec postgres pg_dump -U root -d mediahub -Fc > "backups/mediahub-$(date +%F-%H%M%S).dump"
 ```
 
 **重要：** `APP_ENCRYPTION_KEY` 必须和数据库中的加密 OAuth Token 一起备份。丢失该密钥后，已保存的 Drive Refresh Token 无法解密，需要重新授权。不要提交 `.env`、数据库备份或 OAuth 凭据到 Git。建议将数据库备份和密钥另存到另一处安全存储。
