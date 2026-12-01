@@ -134,7 +134,7 @@ function resetSession(){
   busyIds.value=new Set();pageBusy.value=false;driveBusy.value=false;perfBusy.value=false;
   notice.value="";pageError.value="";driveError.value="";perfError.value="";pollError.value="";
   query.value="";applied.value="";offset.value=0;
-  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchBusy.value=false;batchDialogOpen.value=false;
+  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchBusy.value=false;batchDialogOpen.value=false;renameDialogOpen.value=false;renameBusy.value=false;renameSource.value="";renameValue.value="";
 }
 function failure(e:unknown,signal:AbortSignal):string{
   if(disposed || signal.aborted)return "";
