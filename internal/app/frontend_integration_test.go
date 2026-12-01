@@ -68,6 +68,7 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	var dbPublished bool
 	if err:=a.db.QueryRow(ctx,`SELECT category,published FROM resources WHERE id=$1`,id).Scan(&dbCategory,&dbPublished);err!=nil{t.Fatal(err)}
 	if dbCategory!="Batch category"||dbPublished{t.Fatalf("batch persisted unexpected values: category=%q published=%v",dbCategory,dbPublished)}
+	filtered=struct{Items []ResourceCard;Total int}{}
 	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Batch%20category&kind=image","",cookie),&filtered)
 	found=false
 	for _,item:=range filtered.Items{if item.ID==id&&item.Category=="Batch category"&&!item.Published{found=true}}
