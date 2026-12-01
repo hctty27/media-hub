@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"strings"
 )
 
 func (a *App) publicAssetContent(w http.ResponseWriter, r *http.Request) {
