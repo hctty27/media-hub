@@ -93,6 +93,7 @@ func (a *App) routes() {
 	a.mux.Handle("GET /api/admin/resources", a.requireAdmin(http.HandlerFunc(a.adminResources)))
 	a.mux.Handle("PATCH /api/admin/resources/{id}", a.requireAdmin(http.HandlerFunc(a.adminUpdateResource)))
 	a.mux.Handle("GET /api/admin/categories", a.requireAdmin(http.HandlerFunc(a.adminCategories)))
+	a.mux.Handle("PATCH /api/admin/categories/{name}", a.requireAdmin(http.HandlerFunc(a.adminRenameCategory)))
 	a.mux.Handle("PATCH /api/admin/resources/batch", a.requireAdmin(http.HandlerFunc(a.adminBatchResources)))
 	a.mux.Handle("GET /api/admin/performance", a.requireAdmin(http.HandlerFunc(a.adminPerformance)))
 	a.mux.Handle("GET /api/admin/drive/status", a.requireAdmin(http.HandlerFunc(a.adminDriveStatus)))
