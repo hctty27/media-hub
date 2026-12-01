@@ -24,7 +24,7 @@
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run typecheck
 npm run dev
 ```

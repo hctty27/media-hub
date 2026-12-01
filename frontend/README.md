@@ -12,7 +12,7 @@ Vue 3 + TypeScript + Vite frontend foundation.
 From this directory:
 
 ```bash
-npm install
+npm ci
 npm run typecheck
 npm run dev
 ```
