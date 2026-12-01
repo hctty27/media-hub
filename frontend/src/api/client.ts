@@ -2,6 +2,13 @@ interface ApiErrorPayload {
   error?: string;
 }
 
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -29,7 +36,7 @@ export async function apiRequest<T>(
         ? String((payload as ApiErrorPayload).error ?? "")
         : "";
 
-    throw new Error(message || `Request failed (${response.status})`);
+    throw new ApiError(response.status, message || `Request failed (${response.status})`);
   }
 
   return payload as T;
