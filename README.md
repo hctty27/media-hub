@@ -14,7 +14,7 @@
 - 指定一个 Drive 根文件夹：根目录的每个子文件夹形成一条资源，子文件夹内的图片和视频归入同一资源；根目录下的单个媒体文件各自成为一条资源。
 - 同步不会自动公开资源。管理员需要逐条编辑标题、描述、分类，并勾选“发布到公开网站”。
 - 图片原图代理、视频 Range 请求代理、公开资源详情 SEO 标题、robots.txt 和 sitemap.xml。
-- Docker Compose、健康检查、CI 和仅手动触发的 GHCR Release 工作流。
+- Docker Compose、健康检查、CI 和显式触发的 GHCR Release 工作流。
 
 ## 前端开发
 
@@ -135,7 +135,7 @@ chmod 700 backups
 
 ### GHCR 镜像发布与权限
 
-生产部署不在服务器上构建镜像。首次部署前，先在 GitHub 仓库的 **Actions → Release → Run workflow** 中选择 `main` 分支并手动运行；验证通过后会发布：
+生产部署不在服务器上构建镜像。发布仅允许 `main` 分支，支持两种显式触发方式：在 **Actions → Release → Run workflow** 中选择 `main` 并手动运行，或通过独立发布请求 PR 更新 `.github/release-request.txt`（每次使用新的请求标识）并合并至 `main`。普通代码合并不会触发 Release。两种方式均验证前端、Go 和 PostgreSQL 集成测试后才推送镜像；发布标签绑定触发提交的完整 SHA。验证通过后会发布：
 
 - `ghcr.io/hctty27/media-hub:latest`
 - `ghcr.io/hctty27/media-hub:sha-<commit>`

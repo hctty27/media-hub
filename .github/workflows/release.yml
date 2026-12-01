@@ -1,10 +1,13 @@
 name: Release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-request.txt'
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: media-hub-release
@@ -14,6 +17,20 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: mediahub
+          POSTGRES_PASSWORD: mediahub_test
+          POSTGRES_DB: mediahub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mediahub -d mediahub_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,12 +53,18 @@ jobs:
           cache: false
       - run: go mod download
       - run: go mod verify
-      - run: go test ./...
+      - name: Test Go (including PostgreSQL integration)
+        env:
+          MEDIA_HUB_TEST_DATABASE_URL: postgres://mediahub:mediahub_test@127.0.0.1:5432/mediahub_test?sslmode=disable
+        run: go test ./...
       - run: go build -trimpath -o /tmp/media-hub ./cmd/mediahub
 
   publish:
     needs: verify
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
