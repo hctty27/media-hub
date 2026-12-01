@@ -13,7 +13,7 @@ import Pagination from "../components/Pagination.vue";
 import "../styles/admin.css";
 
 const route=useRoute();
-const tabs=[{id:"overview",label:"总览",icon:"▦"},{id:"resources",label:"资源管理",icon:"▤"},{id:"sync",label:"同步管理",icon:"↻"},{id:"drive",label:"数据源",icon:"◇"},{id:"performance",label:"性能监控",icon:"⌁"}] as const;
+const tabs=[{id:"overview",label:"总览",icon:"▦"},{id:"resources",label:"资源管理",icon:"▤"},{id:"categories",label:"分类管理",icon:"▣"},{id:"sync",label:"同步管理",icon:"↻"},{id:"drive",label:"数据源",icon:"◇"},{id:"performance",label:"性能监控",icon:"⌁"}] as const;
 const tab=computed(()=>tabs.find(t=>t.id===route.query.tab)?.id??"overview");
 const tabTitle=computed(()=>tabs.find(t=>t.id===tab.value)?.label??"总览");
 const view=ref<"table"|"grid">("table");
@@ -37,6 +37,7 @@ async function openEditor(item:ResourceCard){
 }
 function closeEditor(){editor.value?.close();editing.value=null}
 watch(tab,()=>closeEditor());
+watch(()=>route.query.category,value=>{if(ready.value&&typeof value==="string"&&tab.value==="resources"){categoryFilter.value=value;search()} });
 
 const session=ref<"checking"|"anonymous"|"authenticated"|"error">("checking");
 const loginBusy=ref(false);
@@ -46,6 +47,43 @@ const sync=ref<SyncStatus|null>(null);
 const performance=ref<Performance|null>(null);
 const resources=ref<ResourcePage|null>(null);
 const query=ref("");
+const statusFilter=ref("");
+const categoryFilter=ref("");
+const kindFilter=ref("");
+const categories=ref<{name:string;count:number}[]>([]);
+const categoriesError=ref("");
+const chosen=ref(new Set<string>());
+const batchBusy=ref(false);
+const batchCategory=ref("");
+const batchDialog=ref<HTMLDialogElement|null>(null);
+const batchAction=ref<"publish"|"unpublish"|"feature"|"unfeature"|"category">("publish");
+const batchLabel=computed(()=>({publish:"发布",unpublish:"下架",feature:"设为精选",unfeature:"取消精选",category:"修改分类"}[batchAction.value]));
+const allChosen=computed(()=>!!resources.value?.items.length&&resources.value.items.every(r=>chosen.value.has(r.id)));
+function toggle(id:string){if(chosen.value.has(id))chosen.value.delete(id);else chosen.value.add(id)}
+function toggleAll(){if(allChosen.value)chosen.value.clear();else for(const r of resources.value?.items??[])chosen.value.add(r.id)}
+function askBatch(action:typeof batchAction.value){if(!chosen.value.size||batchBusy.value)return;batchAction.value=action;batchCategory.value="";batchDialog.value?.showModal()}
+async function loadCategories(){
+  const signal=scope.signal;categoriesError.value="";
+  try{const result=await api.getAdminCategories(signal);if(!signal.aborted)categories.value=result.items}
+  catch(e){const m=failure(e,signal);if(m)categoriesError.value=m}
+}
+async function runBatch(){
+  if(batchBusy.value||!chosen.value.size)return;
+  const action=batchAction.value;
+  const update=action==="category"?{category:batchCategory.value.trim()}:action==="publish"?{published:true}:action==="unpublish"?{published:false}:action==="feature"?{featured:true}:{featured:false};
+  if(action==="category"&&!batchCategory.value.trim())return;
+  batchBusy.value=true;const signal=scope.signal;
+  batchDialog.value?.close();
+  try{
+    const result=await api.batchResources([...chosen.value],update,signal);
+    if(signal.aborted)return;
+    chosen.value.clear();message("已更新 "+result.updated+" 条资源。");
+    await Promise.all([loadList(),loadCategories()]);
+  }catch(e){const m=failure(e,signal);if(m)message(m,true)}
+  finally{if(!signal.aborted)batchBusy.value=false}
+}
+function resetFilters(){statusFilter.value="";categoryFilter.value="";kindFilter.value="";query.value="";search()}
+
 const applied=ref("");
 const offset=ref(0);
 const pageBusy=ref(false);
@@ -72,6 +110,7 @@ function resetSession(){
   busyIds.value=new Set();pageBusy.value=false;driveBusy.value=false;perfBusy.value=false;
   notice.value="";pageError.value="";driveError.value="";perfError.value="";pollError.value="";
   query.value="";applied.value="";offset.value=0;
+  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchBusy.value=false;batchDialog.value?.close();
 }
 function failure(e:unknown,signal:AbortSignal):string{
   if(disposed || signal.aborted)return "";
@@ -84,9 +123,9 @@ function message(text:string,error=false){notice.value=text;noticeError.value=er
 async function loadList(){
   listRequest?.abort();
   const controller=new AbortController();listRequest=controller;
-  pageBusy.value=true;pageError.value="";
+  pageBusy.value=true;pageError.value="";chosen.value.clear();
   try{
-    const result=await api.getAdminResources(applied.value,offset.value,controller.signal);
+    const result=await api.getAdminResources(applied.value,offset.value,controller.signal,{status:statusFilter.value,category:categoryFilter.value,kind:kindFilter.value});
     if(controller.signal.aborted || disposed || !ready.value)return;
     if(result.total>0 && result.offset>=result.total){
       offset.value=Math.floor((result.total-1)/result.limit)*result.limit;
@@ -115,7 +154,7 @@ async function poll(){
     const next=await api.getSync(signal);
     if(signal.aborted)return;
     sync.value=next;pollError.value="";
-    if(previous && !next.running){void loadList();void refreshPerformance()}
+    if(previous && !next.running){void loadList();void refreshPerformance();void loadCategories()}
   }catch(e){const m=failure(e,signal);if(m)pollError.value="同步状态获取失败："+m}
   finally{if(!signal.aborted)schedulePoll()}
 }
@@ -130,9 +169,10 @@ async function loadDrive(){
 }
 async function enter(){
   session.value="authenticated";
+  if(typeof route.query.category==="string")categoryFilter.value=route.query.category;
   if(route.query.drive==="connected")message("Google Drive 授权成功。");
   if(route.query.drive==="error")message("Google Drive 授权失败或已取消。",true);
-  await Promise.all([loadDrive(),loadList(),refreshPerformance()]);
+  await Promise.all([loadDrive(),loadList(),refreshPerformance(),loadCategories()]);
 }
 async function check(){
   session.value="checking";loginError.value="";
@@ -187,7 +227,7 @@ async function save(id:string,update:ResourceUpdate){
     if(resources.value)resources.value={...resources.value,items:resources.value.items.map(item=>item.id===id?{...item,...update}:item)};
     message("资源设置已保存。");
     closeEditor();
-    void loadList();
+    void loadList();void loadCategories();
   }catch(e){const m=failure(e,signal);if(m){editorError.value=m;message(m,true)}}
   finally{if(!signal.aborted)busyIds.value.delete(id)}
 }
@@ -210,11 +250,11 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
       <div class="admin-workarea">
         <header class="admin-topline"><span>管理工作台 <span class="muted">/</span> {{tabTitle}}</span><div class="admin-top-actions"><span class="admin-connection" :class="{connected:drive?.connected}">{{drive?.connected?'Drive 已连接':drive?'Drive 未连接':'Drive 状态待加载'}}</span><select v-model="theme" aria-label="外观主题"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div></header>
         <main class="admin-content">
-          <div class="admin-heading"><div><h1>{{tabTitle}}</h1><p class="muted">{{tab==='overview'?'管理媒体资源、数据源和系统状态':tab==='resources'?'浏览、编辑和发布媒体资源':tab==='sync'?'查看最近同步任务状态':tab==='drive'?'管理 Google Drive 授权和同步目录':'查看本进程传输与缓存指标'}}</p></div><RouterLink v-if="tab==='overview'" class="btn btn-primary" :to="{name:'admin',query:{tab:'resources'}}">管理资源 →</RouterLink></div>
+          <div class="admin-heading"><div><h1>{{tabTitle}}</h1><p class="muted">{{tab==='overview'?'管理媒体资源、数据源和系统状态':tab==='resources'?'浏览、编辑和发布媒体资源':tab==='categories'?'查看全库分类与资源数量':tab==='sync'?'查看最近同步任务状态':tab==='drive'?'管理 Google Drive 授权和同步目录':'查看本进程传输与缓存指标'}}</p></div><RouterLink v-if="tab==='overview'" class="btn btn-primary" :to="{name:'admin',query:{tab:'resources'}}">管理资源 →</RouterLink></div>
           <div v-if="notice" class="notice" :class="{error:noticeError}" :role="noticeError?'alert':'status'">{{notice}} <button class="admin-dismiss" aria-label="关闭通知" @click="notice=''">×</button></div>
           <template v-if="tab==='overview'">
             <div class="admin-metrics">
-              <div class="admin-metric"><span>资源数量（{{applied?'当前搜索':'全部'}}）</span><strong>{{resources?.total??'—'}}</strong><small>资源目录</small></div>
+              <div class="admin-metric"><span>资源数量（{{applied||statusFilter||categoryFilter||kindFilter?'当前筛选':'全部'}}）</span><strong>{{resources?.total??'—'}}</strong><small>资源目录</small></div>
               <div class="admin-metric"><span>Google Drive</span><strong>{{drive?(drive.connected?'已连接':'未连接'):'—'}}</strong><small>数据源状态</small></div>
               <div class="admin-metric"><span>同步状态</span><strong>{{sync?(sync.running?'同步中':sync.last_error?'失败':sync.finished_at&&!sync.finished_at.startsWith('0001-')?'已完成':'未运行'):'—'}}</strong><small>最近一次任务</small></div>
               <div class="admin-metric"><span>回源响应头延迟</span><strong>{{performance?performance.average_upstream_ms+' ms':'—'}}</strong><small>进程启动后平均值</small></div>
@@ -222,6 +262,7 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
             <section class="admin-card"><h2>快捷操作</h2><div class="admin-shortcuts"><RouterLink v-for="item in tabs.slice(1)" :key="item.id" :to="{name:'admin',query:{tab:item.id}}"><span aria-hidden="true">{{item.icon}}</span><strong>{{item.label}}</strong><span>→</span></RouterLink></div></section>
             <PerformancePanel :value="performance" :error="perfError" :busy="perfBusy" @refresh="refreshPerformance"/>
           </template>
+          <template v-else-if="tab==='categories'"><section class="admin-card"><div class="section-head"><h2>资源分类</h2><button class="btn" @click="loadCategories">刷新</button></div><div v-if="categoriesError" class="notice error">{{categoriesError}}</div><p class="muted">分类由资源归属形成，可在资源编辑或批量修改分类时创建新分类。</p><div class="admin-shortcuts"><RouterLink v-for="item in categories" :key="item.name" :to="{name:'admin',query:{tab:'resources',category:item.name}}"><strong>{{item.name}}</strong><span>{{item.count}} 条 →</span></RouterLink></div><div v-if="!categories.length&&!categoriesError" class="empty">暂无分类</div></section></template>
           <template v-else-if="tab==='drive'">
             <DrivePanel v-if="drive" :drive="drive" :sync="sync" :busy="driveBusy" :poll-error="pollError" @save="saveRoot" @disconnect="disconnect" @sync="start"/>
             <section v-else class="admin-card"><h2>Google Drive 数据源</h2><div v-if="driveError" class="notice error">{{driveError}} <button class="btn" @click="loadDrive">重试</button></div><div v-else class="admin-status">正在加载…</div></section>
@@ -234,17 +275,20 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
           </template>
           <PerformancePanel v-else-if="tab==='performance'" :value="performance" :error="perfError" :busy="perfBusy" @refresh="refreshPerformance"/>
           <section v-else class="admin-card admin-library">
-            <div class="admin-library-toolbar"><form class="admin-search" @submit.prevent="search"><input v-model="query" class="field" placeholder="搜索资源名称…" aria-label="搜索资源"><button class="btn" :disabled="pageBusy||busyIds.size>0">搜索</button></form><div class="admin-view-switch" role="group" aria-label="资源视图"><button :aria-pressed="view==='table'" @click="view='table'">列表</button><button :aria-pressed="view==='grid'" @click="view='grid'">网格</button></div></div>
-            <p class="muted admin-count">共 {{resources?.total??0}} 条资源 · 仅已发布内容对公众可见</p>
+            <div class="admin-library-toolbar"><form class="admin-search" @submit.prevent="search"><input v-model="query" class="field" placeholder="搜索资源名称…" aria-label="搜索资源"><button class="btn" :disabled="pageBusy||batchBusy||busyIds.size>0">搜索</button></form><div class="admin-view-switch" role="group" aria-label="资源视图"><button :aria-pressed="view==='table'" @click="view='table'">列表</button><button :aria-pressed="view==='grid'" @click="view='grid'">网格</button></div></div>
+            <div class="admin-filters"><select v-model="statusFilter" aria-label="发布状态" :disabled="pageBusy||batchBusy" @change="search"><option value="">全部状态</option><option value="published">已发布</option><option value="unpublished">未发布</option><option value="featured">精选</option></select><select v-model="categoryFilter" aria-label="分类" :disabled="pageBusy||batchBusy" @change="search"><option value="">全部分类</option><option v-if="categoryFilter&&!categories.some(c=>c.name===categoryFilter)" :value="categoryFilter">{{categoryFilter}}</option><option v-for="c in categories" :key="c.name" :value="c.name">{{c.name}} ({{c.count}})</option></select><select v-model="kindFilter" aria-label="媒体类型" :disabled="pageBusy||batchBusy" @change="search"><option value="">全部类型</option><option value="image">包含图片</option><option value="video">包含视频</option></select><button class="btn" :disabled="pageBusy||batchBusy" @click="resetFilters">清除筛选</button></div>
+            <div v-if="chosen.size" class="admin-batchbar" role="group" aria-label="批量操作"><strong>已选 {{chosen.size}} 条（当前页）</strong><button v-for="action in (['publish','unpublish','feature','unfeature','category'] as const)" :key="action" class="btn" :disabled="batchBusy||pageBusy" @click="askBatch(action)">{{{publish:'发布',unpublish:'下架',feature:'设为精选',unfeature:'取消精选',category:'修改分类'}[action]}}</button><button class="btn" @click="chosen.clear()" :disabled="batchBusy">取消选择</button></div>
+            <p v-if="categoriesError" class="muted">{{categoriesError}}</p><p class="muted admin-count">共 {{resources?.total??0}} 条资源 · 仅已发布内容对公众可见</p>
             <div v-if="pageError" class="notice error">{{pageError}} <button class="btn" @click="loadList">重试</button></div>
             <div v-if="pageBusy" class="admin-status" role="status">正在加载资源…</div>
-            <div v-if="view==='table' && resources?.items.length" class="admin-table-scroll"><table class="admin-table"><thead><tr><th>资源名称</th><th>分类</th><th>文件</th><th>发布状态</th><th>浏览量</th><th>操作</th></tr></thead><tbody><tr v-for="item in resources.items" :key="item.id"><td><button class="admin-item-name" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt="" class="admin-thumb"><span v-else class="admin-thumb"></span><span>{{item.title}}</span></button></td><td>{{item.category}}</td><td>{{item.asset_count}}</td><td><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><span v-if="item.featured" class="admin-featured">精选</span></td><td>{{item.views}}</td><td><button class="btn" @click="openEditor(item)">编辑</button></td></tr></tbody></table></div>
-            <div v-else-if="view==='grid'" class="admin-gallery"><article v-for="item in resources?.items??[]" :key="item.id" class="admin-gallery-item"><button class="admin-gallery-cover" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt=""><span v-else>暂无封面</span></button><div class="admin-gallery-info"><strong>{{item.title}}</strong><small>{{item.category}} · {{item.asset_count}} 个文件</small><div><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><button class="btn" @click="openEditor(item)">编辑</button></div></div></article></div>
+            <div v-if="view==='table' && resources?.items.length" class="admin-table-scroll"><table class="admin-table"><thead><tr><th><input type="checkbox" aria-label="选择当前页全部资源" :checked="allChosen" :disabled="pageBusy||batchBusy" @change="toggleAll"></th><th>资源名称</th><th>分类</th><th>文件</th><th>发布状态</th><th>浏览量</th><th>操作</th></tr></thead><tbody><tr v-for="item in resources.items" :key="item.id"><td><input type="checkbox" :aria-label="'选择 '+item.title" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)"></td><td><button class="admin-item-name" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt="" class="admin-thumb"><span v-else class="admin-thumb"></span><span>{{item.title}}</span></button></td><td>{{item.category}}</td><td>{{item.asset_count}}</td><td><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><span v-if="item.featured" class="admin-featured">精选</span></td><td>{{item.views}}</td><td><button class="btn" @click="openEditor(item)">编辑</button></td></tr></tbody></table></div>
+            <div v-else-if="view==='grid'" class="admin-gallery"><article v-for="item in resources?.items??[]" :key="item.id" class="admin-gallery-item"><button class="admin-gallery-cover" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt=""><span v-else>暂无封面</span></button><div class="admin-gallery-info"><label class="checkline"><input type="checkbox" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)">选择资源</label><strong>{{item.title}}</strong><small>{{item.category}} · {{item.asset_count}} 个文件</small><div><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><button class="btn" @click="openEditor(item)">编辑</button></div></div></article></div>
             <div v-if="!pageBusy&&!pageError&&!resources?.items.length" class="empty">暂无匹配资源。</div>
             <fieldset v-if="resources" :disabled="pageBusy||busyIds.size>0" class="admin-pagination"><Pagination :total="resources.total" :limit="resources.limit" :offset="resources.offset" @change="changePage"/></fieldset>
           </section>
         </main>
       </div>
+      <dialog ref="batchDialog" class="admin-confirm"><form @submit.prevent="runBatch"><h2>批量{{batchLabel}}</h2><p>确认对当前页选中的 {{chosen.size}} 条资源执行{{batchLabel}}？{{batchAction==='publish'?'发布后公众将可访问这些媒体。':''}}</p><input v-if="batchAction==='category'" v-model="batchCategory" aria-label="新分类名称" placeholder="输入分类名称" maxlength="48" required><div class="button-row"><button class="btn" type="button" @click="batchDialog?.close()">取消</button><button class="btn btn-primary" type="submit" :disabled="batchBusy||!chosen.size">确认{{batchLabel}}</button></div></form></dialog>
       <dialog ref="editor" class="admin-drawer" @close="editing=null" @cancel="closeEditor"><div v-if="selected"><div class="admin-drawer-head"><h2>编辑资源</h2><button class="btn" aria-label="关闭编辑" @click="closeEditor">×</button></div><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" expanded @save="save"/></div></dialog>
     </div>
   </div>
