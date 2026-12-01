@@ -67,3 +67,8 @@
 .admin-v2 .admin-login-screen{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:14px}.admin-v2 .admin-login-screen>.admin-back{display:inline-flex;align-items:center;gap:7px}
 .admin-v2 .admin-nav a svg{flex-shrink:0}.admin-v2 .admin-shortcuts a svg:last-child{margin-left:auto;color:var(--muted)}.admin-v2 .admin-view-switch button{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:850px){.admin-v2 .admin-confirm{padding:22px}}
+
+.admin-v2 .admin-recent-card .section-head{align-items:center;margin-bottom:12px}.admin-v2 .admin-recent-card .section-head h2{margin:0}.admin-recent-card .section-head p{margin:5px 0 0;font-size:11px}
+.admin-inline-link{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}.admin-inline-link:hover{color:var(--text)}
+.admin-recent-list{display:grid}.admin-recent-row{width:100%;display:flex;align-items:center;gap:12px;padding:11px 4px;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text);min-width:0}.admin-recent-row:hover{background:var(--panel2)}.admin-recent-row .admin-thumb{width:58px;height:44px}.admin-recent-placeholder{display:grid;place-items:center;color:var(--muted)}.admin-recent-copy{display:grid;gap:5px;flex:1;min-width:0}.admin-recent-copy strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-recent-copy small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-recent-row>svg:last-child{color:var(--muted);flex-shrink:0}
+@media(max-width:560px){.admin-recent-row{gap:8px}.admin-recent-row .admin-state{display:none}.admin-recent-copy strong{font-size:12px}}
