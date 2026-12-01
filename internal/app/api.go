@@ -208,13 +208,24 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 	limit, offset := pageParams(r, 30)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	status := r.URL.Query().Get("status")
+	kind := r.URL.Query().Get("kind")
+	if (status != "" && status != "published" && status != "unpublished" && status != "featured") || (kind != "" && kind != "image" && kind != "video") {
+		writeError(w, http.StatusBadRequest, "invalid resource filter")
+		return
+	}
+	const filters = `WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%')
+		AND ($2='' OR r.category=$2)
+		AND ($3='' OR ($3='published' AND r.published) OR ($3='unpublished' AND NOT r.published) OR ($3='featured' AND r.featured))
+		AND ($4='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $4||'/%'))`
 	rows, err := a.db.Query(r.Context(), `
 		SELECT `+resourceSelectColumns+`, r.published
 		FROM resources r `+resourceStatsJoin+`
-		WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%')
+		`+filters+`
 		ORDER BY r.updated_at DESC, r.id
-		LIMIT $2 OFFSET $3
-	`, q, limit, offset)
+		LIMIT $5 OFFSET $6
+	`, q, category, status, kind, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load admin resources")
 		return
@@ -240,7 +251,7 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 	if err := rows.Err(); err != nil { writeError(w, http.StatusInternalServerError, "could not read admin resources"); return }
 	rows.Close()
 	var total int
-	if err := a.db.QueryRow(r.Context(), `SELECT COUNT(*) FROM resources WHERE ($1='' OR title ILIKE '%'||$1||'%' OR category ILIKE '%'||$1||'%')`, q).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
+	if err := a.db.QueryRow(r.Context(), `SELECT COUNT(*) FROM resources r `+filters, q, category, status, kind).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit":limit, "offset":offset})
 }
 
