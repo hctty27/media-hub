@@ -30,4 +30,4 @@ The generated static files are written to `frontend/dist`. The Docker build copi
 
 ## Migration boundary
 
-This is the first migration stage. The Vue application is a scaffold with placeholder routes; the existing Go-served native JavaScript frontend remains the production entrypoint until the public pages and admin area have been migrated and verified in later stages.
+The public pages (home, videos, photos, search and resource detail) now use Vue and the existing public API. Admin remains a placeholder in Vite development. The Go-served legacy frontend still handles all production URLs until the admin migration and full regression verification.
