@@ -101,7 +101,7 @@ async function runBatch(){
   try{
     const result=await api.batchResources([...chosen.value],update,signal);
     if(signal.aborted)return;
-    chosen.value.clear();message("已更新 "+result.updated+" 条资源。");
+    chosen.value.clear();message(result.warning || "已更新 "+result.updated+" 条资源。",!!result.warning);
     await Promise.all([loadList(),loadCategories()]);
   }catch(e){const m=failure(e,signal);if(m)message(m,true)}
   finally{if(!signal.aborted)batchBusy.value=false}
