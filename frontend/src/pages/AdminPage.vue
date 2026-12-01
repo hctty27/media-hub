@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted,onUnmounted,ref,computed,watch,nextTick } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute,useRouter } from "vue-router";
 import * as api from "../api/admin";
 import { ApiError } from "../api/client";
 import type { DriveStatus,Performance,ResourceUpdate,SyncStatus } from "../types/admin";
@@ -17,6 +17,7 @@ import Pagination from "../components/Pagination.vue";
 import "../styles/admin.css";
 
 const route=useRoute();
+const router=useRouter();
 const tabs=[{id:"overview",label:"总览",icon:"overview"},{id:"resources",label:"资源管理",icon:"resources"},{id:"categories",label:"分类管理",icon:"categories"},{id:"sync",label:"同步管理",icon:"sync"},{id:"drive",label:"数据源",icon:"drive"},{id:"performance",label:"性能监控",icon:"performance"}] as const;
 const tab=computed(()=>tabs.find(t=>t.id===route.query.tab)?.id??"overview");
 const tabTitle=computed(()=>tabs.find(t=>t.id===tab.value)?.label??"总览");
@@ -56,6 +57,10 @@ const categoryFilter=ref("");
 const kindFilter=ref("");
 const categories=ref<{name:string;count:number}[]>([]);
 const categoriesError=ref("");
+const renameDialogOpen=ref(false);
+const renameSource=ref("");
+const renameValue=ref("");
+const renameBusy=ref(false);
 const chosen=ref(new Set<string>());
 const batchBusy=ref(false);
 const batchCategory=ref("");
@@ -66,6 +71,21 @@ const allChosen=computed(()=>!!resources.value?.items.length&&resources.value.it
 function toggle(id:string){if(chosen.value.has(id))chosen.value.delete(id);else chosen.value.add(id)}
 function toggleAll(){if(allChosen.value)chosen.value.clear();else for(const r of resources.value?.items??[])chosen.value.add(r.id)}
 function askBatch(action:typeof batchAction.value){if(!chosen.value.size||batchBusy.value)return;batchAction.value=action;batchCategory.value="";batchDialogOpen.value=true}
+function askRenameCategory(name:string){renameSource.value=name;renameValue.value=name;renameDialogOpen.value=true}
+async function runRenameCategory(){
+  const oldName=renameSource.value,newName=renameValue.value.trim();
+  if(renameBusy.value||!oldName||!newName)return;
+  const signal=scope.signal;renameBusy.value=true;renameDialogOpen.value=false;
+  try{
+    const result=await api.renameCategory(oldName,newName,signal);
+    if(signal.aborted)return;
+    if(categoryFilter.value===oldName)categoryFilter.value=newName;
+    if(route.query.category===oldName)await router.replace({query:{...route.query,category:newName}});
+    message("分类已重命名，更新了 "+result.updated+" 条资源。");
+    await Promise.all([loadCategories(),loadList()]);
+  }catch(e){const m=failure(e,signal);if(m)message(m,true)}
+  finally{if(!signal.aborted)renameBusy.value=false}
+}
 async function loadCategories(){
   const signal=scope.signal;categoriesError.value="";
   try{const result=await api.getAdminCategories(signal);if(!signal.aborted)categories.value=result.items}
@@ -281,7 +301,7 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
             <section class="admin-card"><h2>快捷操作</h2><div class="admin-shortcuts"><RouterLink v-for="item in tabs.slice(1)" :key="item.id" :to="{name:'admin',query:{tab:item.id}}"><AdminIcon :name="item.icon" :size="18"/><strong>{{item.label}}</strong><AdminIcon name="chevron" :size="16"/></RouterLink></div></section>
             <PerformancePanel :value="performance" :error="perfError" :busy="perfBusy" @refresh="refreshPerformance"/>
           </template>
-          <template v-else-if="tab==='categories'"><section class="admin-card"><div class="section-head"><h2>资源分类</h2><button class="btn" @click="loadCategories">刷新</button></div><div v-if="categoriesError" class="notice error">{{categoriesError}}</div><p class="muted">分类由资源归属形成，可在资源编辑或批量修改分类时创建新分类。</p><div class="admin-shortcuts"><RouterLink v-for="item in categories" :key="item.name" :to="{name:'admin',query:{tab:'resources',category:item.name}}"><strong>{{item.name}}</strong><span>{{item.count}} 条 →</span></RouterLink></div><AdminEmptyState v-if="!categories.length&&!categoriesError" title="还没有资源分类" description="编辑资源或批量修改分类后，这里会自动汇总分类。" icon="categories"/></section></template>
+          <template v-else-if="tab==='categories'"><section class="admin-card"><div class="section-head"><div><h2>资源分类</h2><p class="muted">按分类查看资源数量，也可以重命名整个分类。</p></div><button class="btn" :disabled="renameBusy" @click="loadCategories"><AdminIcon name="refresh" :size="15"/>刷新</button></div><div v-if="categoriesError" class="notice error">{{categoriesError}}</div><div class="admin-category-list"><div v-for="item in categories" :key="item.name" class="admin-category-row"><RouterLink class="admin-category-link" :to="{name:'admin',query:{tab:'resources',category:item.name}}"><span class="admin-category-symbol"><AdminIcon name="categories" :size="18"/></span><span><strong>{{item.name}}</strong><small>{{item.count}} 条资源</small></span><AdminIcon name="chevron" :size="16"/></RouterLink><button class="btn" :disabled="renameBusy" @click="askRenameCategory(item.name)"><AdminIcon name="edit" :size="15"/>重命名</button></div></div><AdminEmptyState v-if="!categories.length&&!categoriesError" title="还没有资源分类" description="编辑资源或批量修改分类后，这里会自动汇总分类。" icon="categories"/></section></template>
           <template v-else-if="tab==='drive'">
             <DrivePanel v-if="drive" :drive="drive" :sync="sync" :busy="driveBusy" :poll-error="pollError" @save="saveRoot" @disconnect="disconnect" @sync="start"/>
             <section v-else class="admin-card"><h2>Google Drive 数据源</h2><div v-if="driveError" class="notice error">{{driveError}} <button class="btn" @click="loadDrive">重试</button></div><div v-else class="admin-status">正在加载…</div></section>
@@ -307,6 +327,7 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
           </section>
         </main>
       </div>
+      <AdminConfirmDialog v-model="renameDialogOpen" title="重命名分类" description="这会将所有属于该分类的资源一起移动到新名称；如果目标分类已存在，两类资源会合并。" confirm-label="保存分类名称" :busy="renameBusy" @confirm="runRenameCategory"><label class="admin-dialog-label" for="rename-category">新分类名称</label><input id="rename-category" v-model="renameValue" maxlength="48" placeholder="输入新分类名称" required></AdminConfirmDialog>
       <AdminConfirmDialog v-model="batchDialogOpen" :title="'批量'+batchLabel" :description="'确认对当前页选中的 '+chosen.size+' 条资源执行'+batchLabel+'？'+(batchAction==='publish'?'发布后公众将可访问这些媒体。':'')" :confirm-label="'确认'+batchLabel" :busy="batchBusy" :tone="batchAction==='publish'||batchAction==='unpublish'?'danger':'default'" @confirm="runBatch"><input v-if="batchAction==='category'" v-model="batchCategory" aria-label="新分类名称" placeholder="输入分类名称" maxlength="48" required></AdminConfirmDialog>
       <dialog ref="editor" class="admin-drawer" @close="editing=null" @cancel="closeEditor"><div v-if="selected"><div class="admin-drawer-head"><h2>编辑资源</h2><button class="btn" aria-label="关闭编辑" @click="closeEditor">×</button></div><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" expanded @save="save"/></div></dialog>
     </div>
