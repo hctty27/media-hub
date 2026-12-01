@@ -9,6 +9,7 @@ import AdminLogin from "../components/admin/AdminLogin.vue";
 import AdminIcon from "../components/admin/AdminIcon.vue";
 import AdminSkeleton from "../components/admin/AdminSkeleton.vue";
 import AdminEmptyState from "../components/admin/AdminEmptyState.vue";
+import AdminConfirmDialog from "../components/admin/AdminConfirmDialog.vue";
 import DrivePanel from "../components/admin/DrivePanel.vue";
 import PerformancePanel from "../components/admin/PerformancePanel.vue";
 import ResourceEditor from "../components/admin/ResourceEditor.vue";
@@ -58,13 +59,13 @@ const categoriesError=ref("");
 const chosen=ref(new Set<string>());
 const batchBusy=ref(false);
 const batchCategory=ref("");
-const batchDialog=ref<HTMLDialogElement|null>(null);
+const batchDialogOpen=ref(false);
 const batchAction=ref<"publish"|"unpublish"|"feature"|"unfeature"|"category">("publish");
 const batchLabel=computed(()=>({publish:"发布",unpublish:"下架",feature:"设为精选",unfeature:"取消精选",category:"修改分类"}[batchAction.value]));
 const allChosen=computed(()=>!!resources.value?.items.length&&resources.value.items.every(r=>chosen.value.has(r.id)));
 function toggle(id:string){if(chosen.value.has(id))chosen.value.delete(id);else chosen.value.add(id)}
 function toggleAll(){if(allChosen.value)chosen.value.clear();else for(const r of resources.value?.items??[])chosen.value.add(r.id)}
-function askBatch(action:typeof batchAction.value){if(!chosen.value.size||batchBusy.value)return;batchAction.value=action;batchCategory.value="";batchDialog.value?.showModal()}
+function askBatch(action:typeof batchAction.value){if(!chosen.value.size||batchBusy.value)return;batchAction.value=action;batchCategory.value="";batchDialogOpen.value=true}
 async function loadCategories(){
   const signal=scope.signal;categoriesError.value="";
   try{const result=await api.getAdminCategories(signal);if(!signal.aborted)categories.value=result.items}
@@ -76,7 +77,7 @@ async function runBatch(){
   const update=action==="category"?{category:batchCategory.value.trim()}:action==="publish"?{published:true}:action==="unpublish"?{published:false}:action==="feature"?{featured:true}:{featured:false};
   if(action==="category"&&!batchCategory.value.trim())return;
   batchBusy.value=true;const signal=scope.signal;
-  batchDialog.value?.close();
+  batchDialogOpen.value=false;
   try{
     const result=await api.batchResources([...chosen.value],update,signal);
     if(signal.aborted)return;
@@ -113,7 +114,7 @@ function resetSession(){
   busyIds.value=new Set();pageBusy.value=false;driveBusy.value=false;perfBusy.value=false;
   notice.value="";pageError.value="";driveError.value="";perfError.value="";pollError.value="";
   query.value="";applied.value="";offset.value=0;
-  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchBusy.value=false;batchDialog.value?.close();
+  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchBusy.value=false;batchDialogOpen.value=false;
 }
 function failure(e:unknown,signal:AbortSignal):string{
   if(disposed || signal.aborted)return "";
@@ -291,7 +292,7 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
           </section>
         </main>
       </div>
-      <dialog ref="batchDialog" class="admin-confirm"><form @submit.prevent="runBatch"><h2>批量{{batchLabel}}</h2><p>确认对当前页选中的 {{chosen.size}} 条资源执行{{batchLabel}}？{{batchAction==='publish'?'发布后公众将可访问这些媒体。':''}}</p><input v-if="batchAction==='category'" v-model="batchCategory" aria-label="新分类名称" placeholder="输入分类名称" maxlength="48" required><div class="button-row"><button class="btn" type="button" @click="batchDialog?.close()">取消</button><button class="btn btn-primary" type="submit" :disabled="batchBusy||!chosen.size">确认{{batchLabel}}</button></div></form></dialog>
+      <AdminConfirmDialog v-model="batchDialogOpen" :title="'批量'+batchLabel" :description="'确认对当前页选中的 '+chosen.size+' 条资源执行'+batchLabel+'？'+(batchAction==='publish'?'发布后公众将可访问这些媒体。':'')" :confirm-label="'确认'+batchLabel" :busy="batchBusy" :tone="batchAction==='publish'||batchAction==='unpublish'?'danger':'default'" @confirm="runBatch"><input v-if="batchAction==='category'" v-model="batchCategory" aria-label="新分类名称" placeholder="输入分类名称" maxlength="48" required></AdminConfirmDialog>
       <dialog ref="editor" class="admin-drawer" @close="editing=null" @cancel="closeEditor"><div v-if="selected"><div class="admin-drawer-head"><h2>编辑资源</h2><button class="btn" aria-label="关闭编辑" @click="closeEditor">×</button></div><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" expanded @save="save"/></div></dialog>
     </div>
   </div>
