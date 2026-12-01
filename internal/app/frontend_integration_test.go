@@ -73,6 +73,16 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	found=false
 	for _,item:=range filtered.Items{if item.ID==id&&item.Category=="Batch category"&&!item.Published{found=true}}
 	if !found{t.Fatalf("batch change missing from filtered list: total=%d items=%+v",filtered.Total,filtered.Items)}
+	w=frontendRequest(h,"PATCH","/api/admin/categories/Batch%20category",`{"name":"Renamed category"}`,nil)
+	if w.Code!=401{t.Fatalf("unauthenticated category rename: %d",w.Code)}
+	w=frontendRequest(h,"PATCH","/api/admin/categories/Batch%20category",`{"name":"Renamed category"}`,cookie)
+	if w.Code!=200{t.Fatalf("category rename: %d %s",w.Code,w.Body.String())}
+	if err:=a.db.QueryRow(ctx,`SELECT category FROM resources WHERE id=$1`,id).Scan(&dbCategory);err!=nil||dbCategory!="Renamed category"{t.Fatalf("category rename not persisted: %q %v",dbCategory,err)}
+	filtered=struct{Items []ResourceCard;Total int}{}
+	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Renamed%20category&kind=image","",cookie),&filtered)
+	found=false
+	for _,item:=range filtered.Items{if item.ID==id&&item.Category=="Renamed category"&&!item.Published{found=true}}
+	if !found{t.Fatal("renamed category is not reflected in filtered resources")}
 	for _, endpoint:=range []string{"/api/admin/me","/api/admin/drive/status","/api/admin/sync/status","/api/admin/performance","/api/admin/resources","/api/admin/categories"} {
 		w=frontendRequest(h,"GET",endpoint,"",cookie)
 		if w.Code!=200 {t.Fatalf("%s: %d %s",endpoint,w.Code,w.Body.String())}
