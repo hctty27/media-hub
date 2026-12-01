@@ -3,7 +3,7 @@ import { computed,reactive,ref,watch } from "vue";
 import type { ResourceCard } from "../../types/resource";
 import type { ResourceUpdate } from "../../types/admin";
 import { formatCount } from "../../utils/format";
-const props=defineProps<{item:ResourceCard;busy:boolean}>();
+const props=defineProps<{item:ResourceCard;busy:boolean;expanded?:boolean}>();
 const emit=defineEmits<{save:[id:string,update:ResourceUpdate]}>();
 function fromItem(x:ResourceCard=props.item):ResourceUpdate {
   return {title:x.title,description:x.description,category:x.category,published:!!x.published,featured:x.featured};
@@ -22,7 +22,7 @@ function submit(){emit("save",props.item.id,{...form,title:form.title.trim(),cat
       <div><div class="admin-resource-title">{{item.title}}</div><div class="admin-resource-meta">{{item.category}} · {{item.asset_count}} 文件 · {{item.image_count}} 图片 · {{item.video_count}} 视频 · {{formatCount(item.views)}} 浏览</div></div>
       <div class="admin-actions"><span class="tag">{{item.published?'已公开':'未公开'}}</span><a v-if="item.published" class="btn" :href="'/resources/'+encodeURIComponent(item.slug)" target="_blank" rel="noopener">预览 ↗</a></div>
     </div>
-    <details style="margin-top:11px">
+    <details :open="expanded || undefined" style="margin-top:11px">
       <summary class="muted" style="cursor:pointer">编辑展示信息<span v-if="dirty"> · 未保存</span></summary>
       <form class="admin-edit" @submit.prevent="submit">
         <input v-model="form.title" class="field" maxlength="180" placeholder="资源标题" aria-label="资源标题" required :disabled="busy">
