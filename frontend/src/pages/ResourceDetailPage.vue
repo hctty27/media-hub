@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useRoute, RouterLink } from "vue-router";
+import { getResource } from "../api/public";
+import { useRequest } from "../composables/useRequest";
+import { assetKind, formatCount, formatSize } from "../utils/format";
+import type { MediaAsset } from "../types/resource";
+import ImageLightbox from "../components/ImageLightbox.vue";
+import SectionHeading from "../components/SectionHeading.vue";
+import RequestState from "../components/RequestState.vue";
+const route = useRoute();
+const {data:item,loading,error,reload} = useRequest(signal => getResource(String(route.params.slug),signal));
+const shown = ref(24);
+const selected = ref<MediaAsset|null>(null);
+const videos = computed(() => item.value?.assets.filter(a => a.mime_type.startsWith("video/")) ?? []);
+const images = computed(() => item.value?.assets.filter(a => a.mime_type.startsWith("image/")) ?? []);
+watch(() => route.params.slug, () => { shown.value=24; selected.value=null; void reload(); }, { immediate:true });
+</script>
+<template>
+  <main class="container">
+    <RouterLink class="detail-back" to="/">← 返回资源列表</RouterLink>
+    <RequestState :loading="loading" :error="error" @retry="reload">
+      <div v-if="item" class="detail-layout">
+        <div><div class="detail-cover"><img v-if="item.cover_url" :src="item.cover_url" fetchpriority="high" decoding="async" :alt="item.title"><div v-else class="cover-placeholder" style="height:250px">✳</div></div>
+        <section class="section"><SectionHeading title="资源内容" :subtitle="item.assets.length+' FILES · '+videos.length+' VIDEOS · '+images.length+' IMAGES'"/>
+          <div class="media-grid">
+            <article v-for="asset in item.assets.slice(0,shown)" :key="asset.id" class="media-item">
+              <video v-if="asset.mime_type.startsWith('video/')" controls preload="none" playsinline :poster="asset.thumbnail_url"><source :src="asset.content_url" :type="asset.mime_type"></video>
+              <button v-else-if="asset.mime_type.startsWith('image/')" class="media-image-button" :aria-label="'查看原图 '+asset.name" @click="selected=asset"><img :src="asset.thumbnail_url || asset.content_url" :alt="asset.name" loading="lazy" decoding="async"></button>
+              <div class="media-caption">{{ asset.name }} · {{ formatSize(asset.size_bytes) }}</div>
+            </article>
+            <div v-if="!item.assets.length" class="empty">该资源暂时没有可展示的媒体文件</div>
+          </div>
+          <button v-if="shown<item.assets.length" class="btn" @click="shown+=24">加载更多</button>
+        </section></div>
+        <aside class="detail-info"><div class="eyebrow">{{ item.category.toUpperCase() }} / COLLECTION</div><h1>{{ item.title }}</h1><p>{{ item.description || '暂无描述' }}</p><div class="detail-label">资源类型</div><div class="detail-value">{{ assetKind(item) }}</div><div class="detail-label">内容数量</div><div class="detail-value">{{ item.assets.length }} 个文件（{{ videos.length }} 个视频，{{ images.length }} 张图片）</div><div class="detail-label">浏览量</div><div class="detail-value">{{ formatCount(item.views) }}</div><div class="detail-label">分类</div><div class="tag-list"><span class="tag">{{ item.category }}</span></div></aside>
+      </div>
+    </RequestState>
+    <ImageLightbox v-if="selected" :asset="selected" @close="selected=null"/>
+  </main>
+</template>
