@@ -63,3 +63,33 @@ func (a *App) adminBatchResources(w http.ResponseWriter, r *http.Request) {
 	if tx.Commit(ctx)!=nil { writeError(w,500,"could not commit update"); return }
 	writeJSON(w,200,map[string]any{"updated":tag.RowsAffected()})
 }
+
+func (a *App) adminRenameCategory(w http.ResponseWriter, r *http.Request) {
+	oldName := strings.TrimSpace(r.PathValue("name"))
+	if oldName == "" || len(oldName) > 48 {
+		writeError(w, http.StatusBadRequest, "invalid category name")
+		return
+	}
+	var input struct { Name string `json:"name"` }
+	if decodeJSON(r, &input) != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name == "" || len(input.Name) > 48 {
+		writeError(w, http.StatusBadRequest, "new category name is invalid")
+		return
+	}
+	if input.Name == oldName {
+		writeJSON(w, http.StatusOK, map[string]any{"updated": 0, "category": oldName})
+		return
+	}
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil { writeError(w, http.StatusInternalServerError, "could not begin category rename"); return }
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE resources SET category=$2, metadata_locked=true, updated_at=NOW() WHERE category=$1`, oldName, input.Name)
+	if err != nil { writeError(w, http.StatusInternalServerError, "could not rename category"); return }
+	if err := tx.Commit(ctx); err != nil { writeError(w, http.StatusInternalServerError, "could not commit category rename"); return }
+	writeJSON(w, http.StatusOK, map[string]any{"updated": tag.RowsAffected(), "category": input.Name})
+}
