@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-//go:embed schema.sql web/*
+//go:embed schema.sql web
 var embedded embed.FS
 
 type SyncState struct {
@@ -29,11 +29,11 @@ type App struct {
 	mux           *http.ServeMux
 	syncMu        sync.RWMutex
 	syncState     SyncState
-	driveMu sync.Mutex
-	driveHTTP *http.Client
+	driveMu       sync.Mutex
+	driveHTTP     *http.Client
 	driveGeneration uint64
-	perf performanceStats
-	thumbs thumbnailCache
+	perf          performanceStats
+	thumbs        thumbnailCache
 	thumbnailSlots chan struct{}
 	loginMu       sync.Mutex
 	loginAttempts map[string][]time.Time
@@ -59,10 +59,10 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	a := &App{
-		cfg:           cfg,
-		db:            pool,
-		mux:           http.NewServeMux(),
-		loginAttempts: make(map[string][]time.Time),
+		cfg:            cfg,
+		db:             pool,
+		mux:            http.NewServeMux(),
+		loginAttempts:  make(map[string][]time.Time),
 		thumbnailSlots: make(chan struct{}, 4),
 	}
 	a.routes()
