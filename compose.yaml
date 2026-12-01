@@ -1,23 +1,4 @@
 services:
-  postgres:
-    image: postgres:18-alpine
-    container_name: media-hub-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: mediahub
-      POSTGRES_USER: mediahub
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    volumes:
-      - ./data/postgres:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mediahub -d mediahub"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-    networks:
-      - internal
-
   app:
     build:
       context: .
@@ -27,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       HTTP_ADDR: ":8080"
-      DATABASE_URL: postgres://mediahub:${POSTGRES_PASSWORD}@postgres:5432/mediahub?sslmode=disable
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
@@ -37,9 +18,6 @@ services:
       GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-}
       GOOGLE_ROOT_FOLDER_ID: ${GOOGLE_ROOT_FOLDER_ID:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
       interval: 30s
@@ -47,12 +25,9 @@ services:
       retries: 3
       start_period: 20s
     networks:
-      - internal
       - my-network
 
 networks:
-  internal:
-    driver: bridge
   my-network:
     external: true
     name: my-network
