@@ -34,6 +34,10 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	var detail ResourceDetail
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil),&detail)
 	if detail.ID!=id || len(detail.Assets)!=1 || detail.ImageCount!=1 {t.Fatalf("detail mismatch: %+v",detail)}
+	thumbURL := publicThumbnailURL(id,detail.Assets[0].ID)
+	if detail.CoverURL!=thumbURL || detail.Assets[0].ThumbnailURL!=thumbURL {t.Fatal("public thumbnails must use isolated route")}
+	w=frontendRequest(h,"GET",thumbURL+"?unexpected=1","",nil)
+	if w.Code!=404 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("noncanonical thumbnail request must not be cached")}
 	var list struct{Items []ResourceCard;Total int}
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources?kind=image&q="+url.QueryEscape("测试 <资源>"),"",nil),&list)
 	if list.Total<1 {t.Fatal("resource search returned no results")}
@@ -45,40 +49,18 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	for _, c:=range w.Result().Cookies(){if c.Name==sessionCookieName{cookie=c}}
 	if cookie==nil || !cookie.HttpOnly { t.Fatal("session cookie missing or insecure") }
 	defer frontendRequest(h,"POST","/api/admin/logout","{}",cookie)
-	for _, endpoint:=range []string{"/api/admin/me","/api/admin/drive/status","/api/admin/sync/status","/api/admin/performance","/api/admin/resources","/api/admin/categories"} {
+	for _, endpoint:=range []string{"/api/admin/me","/api/admin/drive/status","/api/admin/sync/status","/api/admin/performance","/api/admin/resources"} {
 		w=frontendRequest(h,"GET",endpoint,"",cookie)
 		if w.Code!=200 {t.Fatalf("%s: %d %s",endpoint,w.Code,w.Body.String())}
 	}
-	// Filter and count must agree across the complete resource catalog.
-	var filtered struct{Items []ResourceCard;Total int}
-	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=published&kind=image&category="+url.QueryEscape("测试分类"),"",cookie),&filtered)
-	found:=false
-	for _,item:=range filtered.Items{if item.ID==id{found=true}}
-	if !found||filtered.Total<1{t.Fatal("admin global filter omitted matching resource")}
-	batchBody:=`{"ids":["`+id+`"],"published":false,"category":"Batch category"}`
-	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,nil)
-	if w.Code!=401{t.Fatalf("unauthenticated batch: %d",w.Code)}
-	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",`{"ids":["`+id+`","`+randomUUID()+`"],"published":false}`,cookie)
-	if w.Code!=404{t.Fatalf("missing batch resource: %d %s",w.Code,w.Body.String())}
-	var published bool
-	if err:=a.db.QueryRow(ctx,`SELECT published FROM resources WHERE id=$1`,id).Scan(&published);err!=nil||!published{t.Fatal("batch update did not roll back")}
-	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,cookie)
-	if w.Code!=200{t.Fatalf("batch update: %d %s",w.Code,w.Body.String())}
-	var dbCategory string
-	var dbPublished bool
-	if err:=a.db.QueryRow(ctx,`SELECT category,published FROM resources WHERE id=$1`,id).Scan(&dbCategory,&dbPublished);err!=nil{t.Fatal(err)}
-	if dbCategory!="Batch category"||dbPublished{t.Fatalf("batch persisted unexpected values: category=%q published=%v",dbCategory,dbPublished)}
-	filtered=struct{Items []ResourceCard;Total int}{}
-	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Batch%20category&kind=image","",cookie),&filtered)
-	found=false
-	for _,item:=range filtered.Items{if item.ID==id&&item.Category=="Batch category"&&!item.Published{found=true}}
-	if !found{t.Fatalf("batch change missing from filtered list: total=%d items=%+v dbCategory=%q dbPublished=%v",filtered.Total,filtered.Items,dbCategory,dbPublished)}
 	w=frontendRequest(h,"PATCH","/api/admin/resources/"+id,`{"title":"Updated","description":"Updated description","category":"Test","published":false,"featured":false}`,cookie)
 	if w.Code!=200 {t.Fatalf("update: %d %s",w.Code,w.Body.String())}
 	w=frontendRequest(h,"GET","/resources/"+slug,"",nil)
 	if w.Code!=404 || !strings.Contains(w.Body.String(),`id="app"`) || strings.Contains(w.Body.String(),"Updated description") {t.Fatal("unpublished resource page leaks metadata or has wrong status")}
 	w=frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil)
 	if w.Code!=404 {t.Fatal("unpublished resource API is accessible")}
+	w=frontendRequest(h,"GET",thumbURL,"",nil)
+	if w.Code!=404 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("unpublished thumbnail must not be cached")}
 	w=frontendRequest(h,"POST","/api/admin/logout","{}",cookie)
 	if w.Code!=200 {t.Fatal("logout failed")}
 	w=frontendRequest(h,"GET","/api/admin/me","",cookie)

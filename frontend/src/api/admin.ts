@@ -8,15 +8,12 @@ export const getSession = (signal?: AbortSignal) => apiRequest<{authenticated:bo
 export const login = (password: string,signal?: AbortSignal) => post<{authenticated:boolean}>("/login",{password},signal);
 export const logout = (signal?: AbortSignal) => post<{authenticated:boolean}>("/logout",{},signal);
 export const getDrive = (signal?: AbortSignal) => apiRequest<DriveStatus>(base+"/drive/status",{signal});
-export const disconnectDrive = (signal?: AbortSignal) => post<{connected:boolean}>("/drive/disconnect",{},signal);
+export const disconnectDrive = (signal?: AbortSignal) => post<{connected:boolean;warning?:string}>("/drive/disconnect",{},signal);
 export const saveRoot = (folder_id:string,signal?: AbortSignal) => post<{saved:boolean}>("/settings/root-folder",{folder_id},signal);
 export const startSync = (signal?: AbortSignal) => post<{started:boolean}>("/sync",{},signal);
 export const getSync = (signal?: AbortSignal) => apiRequest<SyncStatus>(base+"/sync/status",{signal});
 export const getPerformance = (signal?: AbortSignal) => apiRequest<Performance>(base+"/performance",{signal});
-export const getAdminResources = (q:string,offset:number,signal?:AbortSignal,filters:Record<string,string>={}) =>
-  apiRequest<ResourcePage>(base+"/resources?"+new URLSearchParams({q,offset:String(offset),limit:"30",...filters}),{signal});
+export const getAdminResources = (q:string,offset:number,signal?:AbortSignal) =>
+  apiRequest<ResourcePage>(base+"/resources?"+new URLSearchParams({q,offset:String(offset),limit:"30"}),{signal});
 export const updateResource = (id:string,update:ResourceUpdate,signal?:AbortSignal) =>
-  apiRequest<{updated:boolean}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});
-
-export const getAdminCategories = (signal?:AbortSignal) => apiRequest<{items:{name:string;count:number}[]}>(base+"/categories",{signal});
-export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category?:string},signal?:AbortSignal) => apiRequest<{updated:number}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
+  apiRequest<{updated:boolean;warning?:string}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});

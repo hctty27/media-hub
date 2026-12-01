@@ -17,10 +17,11 @@ function goBack(){
 const {data:item,loading,error,reload} = useRequest(signal => getResource(String(route.params.slug),signal));
 const shown = ref(24);
 const coverFailed = ref(false);
+const failedThumbnails = ref(new Set<string>());
 const selected = ref<MediaAsset|null>(null);
 const videos = computed(() => item.value?.assets.filter(a => a.mime_type.startsWith("video/")) ?? []);
 const images = computed(() => item.value?.assets.filter(a => a.mime_type.startsWith("image/")) ?? []);
-watch(() => route.params.slug, () => { shown.value=24; selected.value=null; coverFailed.value=false; void reload(); }, { immediate:true });
+watch(() => route.params.slug, () => { shown.value=24; selected.value=null; coverFailed.value=false; failedThumbnails.value = new Set(); void reload(); }, { immediate:true });
 watch(item, value => {
   if (!value) return;
   document.title = value.title + " — FRAME";
@@ -40,7 +41,7 @@ watch(item, value => {
           <div class="media-grid">
             <article v-for="asset in item.assets.slice(0,shown)" :key="asset.id" class="media-item">
               <video v-if="asset.mime_type.startsWith('video/')" controls preload="none" playsinline loading="lazy" :poster="asset.thumbnail_url"><source :src="asset.content_url" :type="asset.mime_type"></video>
-              <button v-else-if="asset.mime_type.startsWith('image/')" class="media-image-button" :aria-label="'查看原图 '+asset.name" @click="selected=asset"><img :src="asset.thumbnail_url || asset.content_url" :alt="asset.name" loading="lazy" decoding="async"></button>
+              <button v-else-if="asset.mime_type.startsWith('image/')" class="media-image-button" :aria-label="'查看原图 '+asset.name" @click="selected=asset"><img v-if="asset.thumbnail_url && !failedThumbnails.has(asset.id)" :src="asset.thumbnail_url" :alt="asset.name" loading="lazy" decoding="async" @error="failedThumbnails.add(asset.id)"><div v-else class="cover-placeholder" style="aspect-ratio:16/10">✳</div></button>
               <div class="media-caption">{{ asset.name }} · {{ formatSize(asset.size_bytes) }}</div>
             </article>
             <div v-if="!item.assets.length" class="empty">该资源暂时没有可展示的媒体文件</div>

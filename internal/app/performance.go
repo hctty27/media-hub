@@ -139,7 +139,7 @@ func (a *App) fetchThumbnail(ctx context.Context, client *http.Client, id, hint 
 	return thumbEntry{},fmt.Errorf("thumbnail unavailable")
 }
 
-func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.Client,id,version,hint string,admin bool) bool {
+func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.Client,id,version,hint string,admin,edge bool) bool {
 	key:=fmt.Sprintf("%p:%s:%s",client,id,version)
 	e,ok:=a.thumbs.get(key)
 	if ok {a.perf.cacheHits.Add(1)} else {
@@ -168,10 +168,16 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 			e=result.Val.(thumbEntry)
 		}
 	}
+	// Recheck immediately before making a response eligible for shared caching.
+	if edge {
+		var published bool
+		err := a.db.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM assets a JOIN resources res ON res.id=a.resource_id
+			WHERE a.id=$1::uuid AND res.id=$2::uuid AND res.published AND a.drive_file_id=$3 AND COALESCE(a.modified_time::text,'')=$4)`,
+			r.PathValue("id"), r.PathValue("resource"), id, version).Scan(&published)
+		if err != nil || !published { http.NotFound(w,r); return true }
+	}
 	w.Header().Set("Content-Type",e.contentType)
-	// Always recheck publication on the server; do not cache admin or revoked media at shared proxies.
-	w.Header().Set("Cache-Control","private, no-cache")
-	if admin {w.Header().Set("Cache-Control","private, no-store")}
+	w.Header().Set("Cache-Control",thumbnailCacheControl(admin, edge))
 	etag:=fmt.Sprintf("\"%x\"",sha256.Sum256(e.data))
 	w.Header().Set("ETag",etag)
 	if !admin && r.Header.Get("If-None-Match")==etag {w.WriteHeader(http.StatusNotModified);return true}

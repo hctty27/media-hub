@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+	"github.com/jackc/pgx/v5"
 )
 
 type ResourceCard struct {
@@ -161,7 +163,7 @@ func scanResourceCard(row rowScanner) (ResourceCard, error) {
 		&item.AssetCount, &item.ImageCount, &item.VideoCount,
 	)
 	if err == nil && coverID != nil && *coverID != "" {
-		item.CoverURL = "/api/public/assets/" + *coverID + "/content?thumbnail=1"
+		item.CoverURL = publicThumbnailURL(item.ID, *coverID)
 	}
 	return item, err
 }
@@ -197,8 +199,8 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		item.ContentURL = "/api/public/assets/" + item.ID + "/content"
-		if thumbnail != "" {
-			item.ThumbnailURL = item.ContentURL + "?thumbnail=1"
+		if thumbnail != "" || strings.HasPrefix(item.MimeType, "image/") || strings.HasPrefix(item.MimeType, "video/") {
+			item.ThumbnailURL = publicThumbnailURL(card.ID, item.ID)
 		}
 		assets = append(assets, item)
 	}
@@ -208,24 +210,13 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 	limit, offset := pageParams(r, 30)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	category := strings.TrimSpace(r.URL.Query().Get("category"))
-	status := r.URL.Query().Get("status")
-	kind := r.URL.Query().Get("kind")
-	if (status != "" && status != "published" && status != "unpublished" && status != "featured") || (kind != "" && kind != "image" && kind != "video") {
-		writeError(w, http.StatusBadRequest, "invalid resource filter")
-		return
-	}
-	const filters = `WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%')
-		AND ($2='' OR r.category=$2)
-		AND ($3='' OR ($3='published' AND r.published) OR ($3='unpublished' AND NOT r.published) OR ($3='featured' AND r.featured))
-		AND ($4='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $4||'/%'))`
 	rows, err := a.db.Query(r.Context(), `
 		SELECT `+resourceSelectColumns+`, r.published
 		FROM resources r `+resourceStatsJoin+`
-		`+filters+`
+		WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%')
 		ORDER BY r.updated_at DESC, r.id
-		LIMIT $5 OFFSET $6
-	`, q, category, status, kind, limit, offset)
+		LIMIT $2 OFFSET $3
+	`, q, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load admin resources")
 		return
@@ -251,7 +242,7 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 	if err := rows.Err(); err != nil { writeError(w, http.StatusInternalServerError, "could not read admin resources"); return }
 	rows.Close()
 	var total int
-	if err := a.db.QueryRow(r.Context(), `SELECT COUNT(*) FROM resources r `+filters, q, category, status, kind).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
+	if err := a.db.QueryRow(r.Context(), `SELECT COUNT(*) FROM resources WHERE ($1='' OR title ILIKE '%'||$1||'%' OR category ILIKE '%'||$1||'%')`, q).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit":limit, "offset":offset})
 }
 
@@ -273,21 +264,29 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "title, category or description is invalid")
 		return
 	}
-	tag, err := a.db.Exec(r.Context(), `
+	var resourceID string
+	err := a.db.QueryRow(r.Context(), `
 		UPDATE resources
 		SET title=$2, description=$3, category=$4, published=$5, featured=$6,
 		    metadata_locked=true, updated_at=NOW()
 		WHERE id=$1::uuid
-	`, r.PathValue("id"), input.Title, input.Description, input.Category, input.Published, input.Featured)
+		RETURNING id::text
+	`, r.PathValue("id"), input.Title, input.Description, input.Category, input.Published, input.Featured).Scan(&resourceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "resource not found")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update resource")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "resource not found")
-		return
+	result := map[string]any{"updated": true}
+	if !input.Published {
+		if err := a.purgeThumbnailPrefix(resourceID); err != nil {
+			result["warning"] = "资源已取消公开，但 CDN 缓存清理失败，请重试保存或手动清理缓存。"
+		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"updated": true})
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *App) adminDriveStatus(w http.ResponseWriter, r *http.Request) {
@@ -349,19 +348,25 @@ func (a *App) adminDriveCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not securely save Google credentials")
 		return
 	}
+	_ = a.purgeThumbnailPrefix("")
 	http.Redirect(w, r, "/admin?drive=connected", http.StatusFound)
 }
 
 func (a *App) adminDriveDisconnect(w http.ResponseWriter, r *http.Request) {
 	a.driveMu.Lock()
-	defer a.driveMu.Unlock()
 	_, err := a.db.Exec(r.Context(), `DELETE FROM drive_credentials WHERE id=1`)
 	if err != nil {
+		a.driveMu.Unlock()
 		writeError(w, http.StatusInternalServerError, "could not disconnect Google Drive")
 		return
 	}
 	a.resetDriveClientLocked()
-	writeJSON(w, http.StatusOK, map[string]any{"connected": false})
+	a.driveMu.Unlock()
+	result := map[string]any{"connected": false}
+	if err := a.purgeThumbnailPrefix(""); err != nil {
+		result["warning"] = "已断开授权，但 CDN 缓存清理失败，请手动清理缓存。"
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *App) adminSetRootFolder(w http.ResponseWriter, r *http.Request) {
@@ -402,6 +407,11 @@ func (a *App) adminStartSync(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 		result, err := a.syncDrive(ctx)
+		// Stable thumbnail URLs must be invalidated after metadata changes, even on partial sync.
+		purgeErr := a.purgeThumbnailPrefix("")
+		if err == nil && purgeErr != nil {
+			err = fmt.Errorf("Drive sync completed, but CDN thumbnail purge failed; retry sync or purge manually")
+		}
 		a.syncMu.Lock()
 		a.syncState.Running = false
 		a.syncState.FinishedAt = time.Now().UTC()
