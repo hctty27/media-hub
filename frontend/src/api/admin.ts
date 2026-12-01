@@ -19,6 +19,6 @@ export const updateResource = (id:string,update:ResourceUpdate,signal?:AbortSign
   apiRequest<{updated:boolean;warning?:string}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});
 
 export const getAdminCategories = (signal?:AbortSignal) => apiRequest<{items:{name:string;count:number}[]}>(base+"/categories",{signal});
-export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category?:string},signal?:AbortSignal) => apiRequest<{updated:number}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
+export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category?:string},signal?:AbortSignal) => apiRequest<{updated:number;warning?:string}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
 
 export const renameCategory = (name:string,newName:string,signal?:AbortSignal) => apiRequest<{updated:number;category:string}>(base+"/categories/"+encodeURIComponent(name),{method:"PATCH",body:JSON.stringify({name:newName}),signal});
