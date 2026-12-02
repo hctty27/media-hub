@@ -303,10 +303,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .public-video-card__caption{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;color:#bfb3c0;font-size:10px}
 .public-video-card__caption strong{overflow:hidden;font-weight:550;text-overflow:ellipsis;white-space:nowrap}
 .public-video-card__caption span{flex-shrink:0;color:#887e8b;font-size:9px}
-.public-photo-grid{columns:4 190px;column-gap:12px}
-.public-photo-card{position:relative;display:block;width:100%;margin:0 0 12px;padding:0;overflow:hidden;break-inside:avoid;border:1px solid #ffffff18;border-radius:9px;background:#17141a;text-align:left}
+.public-photo-columns{display:grid;grid-template-columns:repeat(var(--photo-column-count,4),minmax(0,1fr));align-items:start;gap:12px}
+.public-photo-column{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0}
+.public-photo-card{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;border:1px solid #ffffff18;border-radius:9px;background:#17141a;text-align:left}
 .public-photo-card img{width:100%;height:auto;min-height:90px;display:block;transition:transform .3s}
 .public-photo-card:hover img{transform:scale(1.025)}
+.public-photo-placeholder{display:grid;place-items:center;width:100%;min-height:90px;background:#211d25;color:#a98b9b}
 .public-photo-card>span{display:block;overflow:hidden;padding:8px 10px;color:#bcb0bd;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
 .public-load-more{display:flex;justify-content:center;margin-top:24px}
 .public-related{padding-top:30px;border-top:1px solid #ffffff17}
@@ -379,8 +381,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .public-detail-stats{margin-top:19px}
   .public-detail-section{margin-top:34px}
   .public-video-grid{grid-template-columns:1fr}
-  .public-photo-grid{columns:2 130px;column-gap:8px}
-  .public-photo-card{margin-bottom:8px}
+  .public-photo-columns{gap:8px}
+  .public-photo-column{gap:8px}
   .public-footer{flex-wrap:wrap}
   .public-footer p{order:3;width:100%;margin:0}
 }
