@@ -84,7 +84,7 @@ onScopeDispose(()=>relatedController?.abort());
         <div class="public-detail-section__heading"><div><h2>视频内容 <span>{{videos.length}}</span></h2></div><small>点击播放 · 默认不自动加载</small></div>
         <div class="public-video-grid">
           <article v-for="asset in visibleVideos" :key="asset.id" class="public-video-card">
-            <div class="public-video-card__player"><video controls preload="none" playsinline :poster="asset.thumbnail_url" :aria-label="asset.name"><source :src="asset.content_url" :type="asset.mime_type"></video><span v-if="asset.duration_ms" class="public-video-card__duration">{{durationLabel(asset.duration_ms)}}</span></div>
+            <div class="public-video-card__player"><video controls preload="none" playsinline controlsList="nodownload noremoteplayback" disablePictureInPicture :poster="asset.thumbnail_url" :aria-label="asset.name"><source :src="asset.content_url" :type="asset.mime_type"></video><span v-if="asset.duration_ms" class="public-video-card__duration">{{durationLabel(asset.duration_ms)}}</span></div>
             <div class="public-video-card__caption"><strong>{{asset.name}}</strong><span>{{formatSize(asset.size_bytes)}}</span></div>
           </article>
         </div>
