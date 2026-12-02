@@ -21,10 +21,6 @@ func (a *App) adminAssetContent(w http.ResponseWriter, r *http.Request) {
 func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	assetID := r.PathValue("id")
-	if !admin && !a.validPublicVideoToken(r, assetID) {
-		http.Error(w, "media token missing or expired", http.StatusForbidden)
-		return
-	}
 	var driveFileID, mimeType, thumbnailLink, name, version string
 	query := `
 		SELECT a.drive_file_id, a.mime_type, COALESCE(a.thumbnail_link,''), a.name, COALESCE(a.modified_time::text,'')
@@ -39,11 +35,26 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 		http.NotFound(w, r)
 		return
 	}
-	if !admin && !strings.HasPrefix(mimeType, "video/") {
-		// Public image originals are never served; only processed thumbnails
-		// are available through the public thumbnail endpoint.
-		http.NotFound(w, r)
-		return
+	if !admin {
+		kind := ""
+		switch {
+		case strings.HasPrefix(mimeType, "image/"):
+			kind = "image"
+		case strings.HasPrefix(mimeType, "video/"):
+			kind = "video"
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		if !a.validPublicMediaToken(r, assetID, kind) {
+			http.Error(w, "media token missing or expired", http.StatusForbidden)
+			return
+		}
+		if !a.allowPublicMedia(r) {
+			w.Header().Set("Retry-After", "60")
+			http.Error(w, "too many media requests", http.StatusTooManyRequests)
+			return
+		}
 	}
 
 	client, err := a.driveClient(r.Context())
