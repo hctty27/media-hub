@@ -22,6 +22,11 @@ const tabs=[{id:"overview",label:"总览",icon:"overview"},{id:"resources",label
 const tab=computed(()=>tabs.find(t=>t.id===route.query.tab)?.id??"overview");
 const tabTitle=computed(()=>tabs.find(t=>t.id===tab.value)?.label??"总览");
 const view=ref<"table"|"grid">("table");
+const compact=ref(false);
+const mobileNavOpen=ref(false);
+let layoutQuery:MediaQueryList|undefined;
+function updateLayout(){compact.value=layoutQuery?.matches??false;if(!compact.value)mobileNavOpen.value=false}
+watch(()=>route.fullPath,()=>{mobileNavOpen.value=false});
 const theme=ref<"light"|"dark"|"system">("system");
 try {
   if(localStorage.getItem("mediahub-admin-view")==="grid")view.value="grid";
@@ -255,8 +260,8 @@ async function save(id:string,update:ResourceUpdate){
   }catch(e){const m=failure(e,signal);if(m){editorError.value=m;message(m,true)}}
   finally{if(!signal.aborted)busyIds.value.delete(id)}
 }
-onMounted(check);
-onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
+onMounted(()=>{layoutQuery=window.matchMedia("(max-width:1000px)");updateLayout();layoutQuery.addEventListener("change",updateLayout);void check()});
+onUnmounted(()=>{layoutQuery?.removeEventListener("change",updateLayout);disposed=true;stopPoll();scope.abort();listRequest?.abort()});
 </script>
 <template>
   <div class="admin-v2" :data-theme="theme">
@@ -264,10 +269,10 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
     <main v-else-if="session==='error'" class="admin-login-screen"><div class="notice error">{{loginError}} <button class="btn" @click="check">重试</button></div></main>
     <div v-else-if="session==='anonymous'" class="admin-login-screen"><AdminLogin :busy="loginBusy" :error="loginError" @login="login"/><RouterLink to="/" class="admin-back">← 返回公开网站</RouterLink></div>
     <div v-else class="admin-workspace">
-      <aside class="admin-sidebar">
-        <RouterLink :to="{name:'admin'}" class="admin-brand"><span class="admin-brand-mark">M</span><span><strong>MediaHub</strong><small>管理工作台</small></span></RouterLink>
-        <nav aria-label="管理导航" class="admin-nav">
-          <RouterLink v-for="item in tabs" :key="item.id" :to="{name:'admin',query:{tab:item.id}}" :class="{active:tab===item.id}" :aria-current="tab===item.id?'page':undefined"><AdminIcon :name="item.icon" :size="18"/>{{item.label}}</RouterLink>
+      <aside class="admin-sidebar" :class="{'is-menu-open':mobileNavOpen}">
+        <div class="admin-sidebar-head"><RouterLink :to="{name:'admin'}" class="admin-brand" @click="mobileNavOpen=false"><span class="admin-brand-mark">M</span><span><strong>MediaHub</strong><small>管理工作台</small></span></RouterLink><button v-if="compact" type="button" class="btn admin-menu-toggle" :aria-expanded="mobileNavOpen" aria-controls="admin-navigation" @click="mobileNavOpen=!mobileNavOpen"><AdminIcon :name="mobileNavOpen?'close':'list'" :size="20"/>{{mobileNavOpen?'收起':'菜单'}}</button></div>
+        <nav id="admin-navigation" aria-label="管理导航" class="admin-nav">
+          <RouterLink v-for="item in tabs" :key="item.id" :to="{name:'admin',query:{tab:item.id}}" :class="{active:tab===item.id}" :aria-current="tab===item.id?'page':undefined" @click="mobileNavOpen=false"><AdminIcon :name="item.icon" :size="18"/>{{item.label}}</RouterLink>
         </nav>
         <div class="admin-sidebar-bottom"><RouterLink to="/" class="admin-back"><AdminIcon name="external" :size="15"/> 公开网站</RouterLink><button class="btn" :disabled="logoutBusy" @click="logout"><AdminIcon name="logout" :size="15"/>退出登录</button></div>
       </aside>
@@ -320,10 +325,17 @@ onUnmounted(()=>{disposed=true;stopPoll();scope.abort();listRequest?.abort()});
             <p v-if="categoriesError" class="muted">{{categoriesError}}</p><p class="muted admin-count">共 {{resources?.total??0}} 条资源 · 仅已发布内容对公众可见</p>
             <div v-if="pageError" class="notice error">{{pageError}} <button class="btn" @click="loadList">重试</button></div>
             <AdminSkeleton v-if="pageBusy" variant="rows" :count="5"/>
-            <div v-if="view==='table' && resources?.items.length" class="admin-table-scroll"><table class="admin-table"><thead><tr><th><input type="checkbox" aria-label="选择当前页全部资源" :checked="allChosen" :disabled="pageBusy||batchBusy" @change="toggleAll"></th><th>资源名称</th><th>分类</th><th>文件</th><th>发布状态</th><th>浏览量</th><th>操作</th></tr></thead><tbody><tr v-for="item in resources.items" :key="item.id"><td><input type="checkbox" :aria-label="'选择 '+item.title" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)"></td><td><button class="admin-item-name" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt="" class="admin-thumb"><span v-else class="admin-thumb"></span><span>{{item.title}}</span></button></td><td>{{item.category}}</td><td>{{item.asset_count}}</td><td><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><span v-if="item.featured" class="admin-featured">精选</span></td><td>{{item.views}}</td><td><button class="btn" @click="openEditor(item)">编辑</button></td></tr></tbody></table></div>
-            <div v-else-if="view==='grid'" class="admin-gallery"><article v-for="item in resources?.items??[]" :key="item.id" class="admin-gallery-item"><button class="admin-gallery-cover" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt=""><span v-else>暂无封面</span></button><div class="admin-gallery-info"><label class="checkline"><input type="checkbox" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)">选择资源</label><strong>{{item.title}}</strong><small>{{item.category}} · {{item.asset_count}} 个文件</small><div><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><button class="btn" @click="openEditor(item)">编辑</button></div></div></article></div>
+            <div v-if="view==='table' && !compact && resources?.items.length" class="admin-table-scroll"><table class="admin-table"><thead><tr><th><input type="checkbox" aria-label="选择当前页全部资源" :checked="allChosen" :disabled="pageBusy||batchBusy" @change="toggleAll"></th><th>资源名称</th><th>分类</th><th>文件</th><th>发布状态</th><th>浏览量</th><th>操作</th></tr></thead><tbody><tr v-for="item in resources.items" :key="item.id"><td><input type="checkbox" :aria-label="'选择 '+item.title" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)"></td><td><button class="admin-item-name" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt="" class="admin-thumb"><span v-else class="admin-thumb"></span><span>{{item.title}}</span></button></td><td>{{item.category}}</td><td>{{item.asset_count}}</td><td><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><span v-if="item.featured" class="admin-featured">精选</span></td><td>{{item.views}}</td><td><button class="btn" @click="openEditor(item)">编辑</button></td></tr></tbody></table></div>
+            <div v-else-if="view==='table' && compact && resources?.items.length" class="admin-mobile-library">
+              <label class="admin-select-all"><input type="checkbox" :checked="allChosen" :disabled="pageBusy||batchBusy" @change="toggleAll">选择当前页全部资源</label>
+              <article v-for="item in resources.items" :key="item.id" class="admin-mobile-resource">
+                <div class="admin-mobile-resource-main"><button type="button" class="admin-mobile-cover" :aria-label="'编辑 '+item.title" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt=""><AdminIcon v-else name="image" :size="24"/></button><div class="admin-mobile-resource-info"><strong>{{item.title}}</strong><span>{{item.category}} · {{item.asset_count}} 文件</span><span>{{item.image_count}} 图片 · {{item.video_count}} 视频 · {{item.views}} 浏览</span><div><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><span v-if="item.featured" class="admin-featured">精选</span></div></div></div>
+                <div class="admin-mobile-resource-actions"><label class="checkline"><input type="checkbox" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)">选择</label><button type="button" class="btn" @click="openEditor(item)"><AdminIcon name="edit" :size="16"/>编辑</button></div>
+              </article>
+            </div>
+            <div v-else-if="view==='grid'" class="admin-gallery"><label v-if="resources?.items.length" class="admin-select-all"><input type="checkbox" :checked="allChosen" :disabled="pageBusy||batchBusy" @change="toggleAll">选择当前页全部资源</label><article v-for="item in resources?.items??[]" :key="item.id" class="admin-gallery-item"><button class="admin-gallery-cover" @click="openEditor(item)"><img v-if="item.cover_url" :src="item.cover_url" loading="lazy" decoding="async" alt=""><span v-else>暂无封面</span></button><div class="admin-gallery-info"><label class="checkline"><input type="checkbox" :checked="chosen.has(item.id)" :disabled="pageBusy||batchBusy" @change="toggle(item.id)">选择资源</label><strong>{{item.title}}</strong><small>{{item.category}} · {{item.asset_count}} 个文件</small><div><span class="admin-state" :class="{published:item.published}">{{item.published?'已发布':'未发布'}}</span><button class="btn" @click="openEditor(item)">编辑</button></div></div></article></div>
             <AdminEmptyState v-if="!pageBusy&&!pageError&&!resources?.items.length" title="没有找到资源" description="试试调整搜索关键词或清除筛选条件。" icon="search"/>
-            <fieldset v-if="resources" :disabled="pageBusy||busyIds.size>0" class="admin-pagination"><Pagination :total="resources.total" :limit="resources.limit" :offset="resources.offset" @change="changePage"/></fieldset>
+            <fieldset v-if="resources" :disabled="pageBusy||batchBusy||busyIds.size>0" class="admin-pagination"><Pagination :total="resources.total" :limit="resources.limit" :offset="resources.offset" @change="changePage"/></fieldset>
           </section>
         </main>
       </div>
