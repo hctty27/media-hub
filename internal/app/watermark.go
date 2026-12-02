@@ -36,7 +36,7 @@ func (a *App) publicWatermarkedThumbnail(entry thumbEntry, assetID string) thumb
 	if cached, ok := a.thumbs.get(key); ok {
 		return cached
 	}
-	value, _, err := a.thumbs.group.Do(key, func() (any, error) {
+	value, err, _ := a.thumbs.group.Do(key, func() (any, error) {
 		if cached, ok := a.thumbs.get(key); ok {
 			return cached, nil
 		}
