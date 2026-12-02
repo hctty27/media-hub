@@ -13,7 +13,7 @@ const countLabel = computed(() => props.item.video_count > 0 ? props.item.video_
   <RouterLink class="public-card" :class="{ 'public-card--video':item.video_count>0, 'public-card--photo':item.video_count===0 }" :to="{name:'resource-detail',params:{slug:item.slug}}">
     <div class="public-card__poster">
       <img v-if="item.cover_url && !failed" :src="item.cover_url" :alt="item.title" :loading="eager?'eager':'lazy'" decoding="async" @error="failed=true">
-      <div v-else class="public-card__placeholder"><span>F</span></div>
+      <div v-else class="public-card__placeholder"><span>MP</span></div>
       <div class="public-card__poster-shade"></div>
       <span class="public-card__type">{{ typeLabel }}</span>
       <span class="public-card__files">{{ countLabel }}</span>

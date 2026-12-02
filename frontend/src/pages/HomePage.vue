@@ -34,8 +34,10 @@ loadHome();
         <img v-if="hero?.cover_url&&!heroFailed" class="public-hero__image" :src="hero.cover_url" alt="" fetchpriority="high" decoding="async" @error="heroFailed=true">
         <div class="public-hero__veil"></div>
         <div class="public-hero__content">
+          <span class="public-hero__eyebrow">MP / MEDIA PLATFORM</span>
           <h1>值得观看的内容，<br><em>值得被好好收藏。</em></h1>
-          <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/search">查看全部资源 <span aria-hidden="true">↗</span></RouterLink></div>
+          <p>发现值得收藏的图片与视频内容，探索属于你的媒体空间。</p>
+          <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/search">探索全部内容 <span aria-hidden="true">↗</span></RouterLink></div>
         </div>
       </section>
     </RequestState>

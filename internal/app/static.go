@@ -17,8 +17,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const frontendTitle = "FRAME — A place for visual discovery"
-const frontendDescription = "精选图片、视频与视觉合集。发现值得观看和收藏的内容。"
+const frontendTitle = "MP — Media Platform"
+const frontendDescription = "MP 是一个专注于媒体发现与浏览的平台，精选图片与视频内容，带来简洁沉浸的浏览体验。"
 
 func renderFrontendHTML(content []byte, title, description string) string {
 	return strings.NewReplacer(
@@ -79,10 +79,10 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	switch r.URL.Path {
 	case "/search":
-		title = "搜索 — FRAME"
+		title = "搜索 — MP"
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
 	case "/admin", "/admin/":
-		title = "管理后台 — FRAME"
+		title = "管理后台 — MP"
 		w.Header().Set("X-Robots-Tag", "noindex")
 	}
 	if slug := r.PathValue("slug"); slug != "" {
@@ -92,13 +92,13 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 		).Scan(&dbTitle, &dbDescription)
 		switch {
 		case err == nil:
-			title = dbTitle + " — FRAME"
+			title = dbTitle + " — MP"
 			if dbDescription != "" {
 				description = dbDescription
 			}
 		case errors.Is(err, pgx.ErrNoRows):
 			status = http.StatusNotFound
-			title = "资源不存在 — FRAME"
+			title = "资源不存在 — MP"
 			w.Header().Set("X-Robots-Tag", "noindex")
 		default:
 			http.Error(w, "resource temporarily unavailable", http.StatusServiceUnavailable)
