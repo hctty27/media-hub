@@ -77,3 +77,24 @@ func TestPublicOriginRejectsMalformedHost(t *testing.T) {
 		t.Fatal("expected malformed host to be rejected")
 	}
 }
+
+func TestThumbnailCacheOriginAlwaysTargetsCanonicalHostname(t *testing.T) {
+	for _, host := range []string{"mp.hcsi.cc", "media.hcsi.cc"} {
+		got, err := thumbnailCacheOrigin(cloudflareRequest(host))
+		if err != nil {
+			t.Fatalf("thumbnailCacheOrigin(%q): %v", host, err)
+		}
+		if got != "https://mp.hcsi.cc" {
+			t.Fatalf("thumbnailCacheOrigin(%q) = %q, want canonical hostname", host, got)
+		}
+	}
+}
+
+func TestSharedThumbnailCacheIsRestrictedToCanonicalHostname(t *testing.T) {
+	if !isCanonicalThumbnailHost("mp.hcsi.cc") {
+		t.Fatal("canonical hostname should be cacheable")
+	}
+	if isCanonicalThumbnailHost("media.hcsi.cc") {
+		t.Fatal("alias hostname must not use shared CDN caching")
+	}
+}
