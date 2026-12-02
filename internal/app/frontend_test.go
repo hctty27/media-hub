@@ -22,7 +22,7 @@ func TestFrontendRoutes(t *testing.T) {
 	a := &App{mux: http.NewServeMux()}
 	a.routes()
 	h := a.Handler()
-	for _, target := range []string{"/", "/videos", "/photos", "/search?q=mountain", "/admin", "/admin/"} {
+	for _, target := range []string{"/", "/search?q=mountain", "/admin", "/admin/"} {
 		t.Run(target, func(t *testing.T) {
 			w := frontendRequest(h, "GET", target, "", nil)
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `id="app"`) || !strings.Contains(w.Body.String(), `/assets/`) || strings.Contains(w.Body.String(), "{{PAGE_") {
@@ -32,6 +32,14 @@ func TestFrontendRoutes(t *testing.T) {
 				t.Fatalf("invalid HTML headers: %v", w.Header())
 			}
 		})
+	}
+	for _, method := range []string{"GET", "HEAD"} {
+		for _, target := range []string{"/videos", "/photos"} {
+			w := frontendRequest(h, method, target+"?q=mountain&category=test", "", nil)
+			if w.Code != http.StatusPermanentRedirect || w.Header().Get("Location") != "/search?q=mountain&category=test" {
+				t.Fatalf("%s %s: expected unified catalog redirect, got %d %q", method, target, w.Code, w.Header().Get("Location"))
+			}
+		}
 	}
 	w := frontendRequest(h, "GET", "/admin", "", nil)
 	if !strings.Contains(w.Header().Get("Cache-Control"), "no-store") || w.Header().Get("X-Robots-Tag") != "noindex" { t.Fatal("admin page cache or indexing policy incorrect") }

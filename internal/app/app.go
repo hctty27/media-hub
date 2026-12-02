@@ -113,8 +113,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /assets/{file...}", a.frontendAsset)
 	a.mux.HandleFunc("GET /admin", a.spa)
 	a.mux.HandleFunc("GET /admin/{$}", a.spa)
-	a.mux.HandleFunc("GET /videos", a.spa)
-	a.mux.HandleFunc("GET /photos", a.spa)
+	a.mux.HandleFunc("GET /videos", a.legacyCatalogRedirect)
+	a.mux.HandleFunc("GET /photos", a.legacyCatalogRedirect)
 	a.mux.HandleFunc("GET /resources/{slug}", a.spa)
 }
 

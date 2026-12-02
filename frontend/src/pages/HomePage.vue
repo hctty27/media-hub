@@ -32,7 +32,7 @@ onMounted(reload);
             <div class="public-hero__eyebrow"><span>FRAME / PRIVATE MEDIA ARCHIVE</span><i></i><span>{{featured.length?"EDITOR'S SELECTION":"LATEST COLLECTION"}}</span></div>
             <h1>值得观看的内容，<br><em>值得被好好收藏。</em></h1>
             <p>一个为影像与图片而设的私人媒体档案。探索精选合集、最新发布与值得再次打开的内容。</p>
-            <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/videos">探索视频 <span>↗</span></RouterLink><RouterLink class="public-button public-button--glass" to="/photos">进入图片画廊</RouterLink></div>
+            <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/search">查看全部资源 <span>↗</span></RouterLink></div>
             <div class="public-hero__foot"><span>CURATED MEDIA COLLECTION</span><span>18+ ACCESS · NO AUTOPLAY</span></div>
           </div>
           <div v-if="hero" class="public-hero__feature"><span>FEATURED COLLECTION</span><strong>{{hero.title}}</strong><small>{{hero.category}} · {{hero.asset_count}} 个文件</small></div>
@@ -50,11 +50,11 @@ onMounted(reload);
           </div>
         </section>
         <section v-if="featured.length" class="public-content-section">
-          <SectionHeading title="编辑精选" subtitle="HANDPICKED FOR YOU" link="/videos"/>
+          <SectionHeading title="编辑精选" subtitle="HANDPICKED FOR YOU" link="/search"/>
           <ResourceGrid :items="featured.slice(0,8)" variant="wide" empty="管理员精选的内容将在这里展示。"/>
         </section>
         <section class="public-content-section">
-          <SectionHeading title="最近更新" subtitle="FRESH FROM THE ARCHIVE" link="/videos"/>
+          <SectionHeading title="最近更新" subtitle="FRESH FROM THE ARCHIVE" link="/search"/>
           <ResourceGrid :items="items.slice(0,12)" empty="暂时没有公开内容。管理员发布资源后，会在这里展示。"/>
         </section>
         <section v-if="popular.length" class="public-content-section public-content-section--last">
