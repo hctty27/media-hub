@@ -1,2 +1,2 @@
-request: 2026-12-02-public-polish-v2-1
-source: 2d81110508d508a25e1698bb9c83da1a58cf4b84
+request: 2026-12-02-detail-gallery-masonry-fix
+source: 6c58af8492fe6d34812a50e15ba678f3b9e72eb8
