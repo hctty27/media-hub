@@ -3,7 +3,6 @@ package app
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"html"
@@ -81,7 +80,7 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/search":
 		title = "搜索 — FRAME"
-		w.Header().Set("X-Robots-Tag", "noindex")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
 	case "/admin", "/admin/":
 		title = "管理后台 — FRAME"
 		w.Header().Set("X-Robots-Tag", "noindex")
@@ -119,38 +118,16 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) robots(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte("User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: " + a.baseURL(r) + "/sitemap.xml\n"))
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
+	_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
 }
 
+// The public site intentionally opts out of search-engine discovery.
 func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.Query(r.Context(), `SELECT slug, updated_at FROM resources WHERE published=true ORDER BY updated_at DESC LIMIT 50000`)
-	if err != nil {
-		http.Error(w, "sitemap unavailable", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-	type urlEntry struct {
-		Loc     string `xml:"loc"`
-		LastMod string `xml:"lastmod"`
-	}
-	type urlSet struct {
-		XMLName xml.Name   `xml:"urlset"`
-		XMLNS   string     `xml:"xmlns,attr"`
-		URLs    []urlEntry `xml:"url"`
-	}
-	result := urlSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
-	base := a.baseURL(r)
-	result.URLs = append(result.URLs, urlEntry{Loc: base + "/"})
-	for rows.Next() {
-		var slug string
-		var updatedAt time.Time
-		if err := rows.Scan(&slug, &updatedAt); err != nil {
-			continue
-		}
-		result.URLs = append(result.URLs, urlEntry{Loc: base + "/resources/" + url.PathEscape(slug), LastMod: updatedAt.UTC().Format(time.RFC3339)})
-	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	_ = xml.NewEncoder(w).Encode(result)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+	w.WriteHeader(http.StatusGone)
 }
 
 func (a *App) baseURL(r *http.Request) string {
@@ -166,6 +143,7 @@ func (a *App) baseURL(r *http.Request) string {
 
 func (a *App) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
