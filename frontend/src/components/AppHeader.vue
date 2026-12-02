@@ -18,7 +18,7 @@ function search() {
   <header class="public-header">
     <div class="public-header__inner">
       <RouterLink class="public-brand" to="/" aria-label="MP 成人媒体首页">
-        <img class="public-brand-logo" src="/mp-logo.webp" alt="MP Adult Media">
+        <img class="public-brand-logo" src="/mp-symbol.webp" alt="MP Adult Media">
       </RouterLink>
       <nav class="public-nav" aria-label="主导航">
         <RouterLink to="/" exact-active-class="is-active">发现</RouterLink>

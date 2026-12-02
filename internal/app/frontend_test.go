@@ -83,7 +83,7 @@ func TestEmbeddedViteAssets(t *testing.T) {
 		cached := httptest.NewRecorder();h.ServeHTTP(cached,r)
 		if cached.Code != http.StatusNotModified { t.Fatalf("ETag validation failed: %d",cached.Code) }
 	}
-	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/18-plus.svg"} {
+	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/mp-symbol.webp", "/18-plus.svg"} {
 		w := frontendRequest(h, "GET", asset, "", nil)
 		wantType := "image/svg+xml"
 		if strings.HasSuffix(asset, ".webp") {

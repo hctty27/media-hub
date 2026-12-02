@@ -79,7 +79,7 @@
 /* MP 18+ / Adult Media identity */
 .public-shell { --p-accent:#b52b43; --p-accent-strong:#f0d7c2; --p-warm:#c98a73; }
 .public-brand { gap:0; }
-.public-brand-logo { display:block; width:176px; height:auto; max-height:54px; object-fit:contain; }
+.public-brand-logo { display:block; width:54px; height:40px; }
 .public-age-pill-icon { display:block; width:42px; height:22px; object-fit:contain; }
 .public-shell .public-header { background:#10090df2; border-bottom-color:#b52b432b; }
 .public-shell .public-header-search:focus-within { border-color:#b52b4380; }
@@ -100,13 +100,13 @@
 .public-shell .public-card__category,.public-shell .public-detail-tags > * { color:#e0aaa2; }
 .public-shell .public-card__placeholder { background:radial-gradient(ellipse at 50% 40%,#51212d,#211419 68%); color:#f0d7c2; }
 .public-shell .public-filter-chip:hover,.public-shell .public-filter-chip.active { border-color:#b52b4399; background:#351a22; color:#f5e4d8; }
-.public-shell .public-footer__brand img { display:block; width:154px; height:auto; max-height:48px; object-fit:contain; }
+.public-shell .public-footer__brand img { display:block; width:43px; height:32px; }
 .age-gate { --p-accent:#b52b43; --p-accent-strong:#f0d7c2; background:radial-gradient(ellipse at 50% 0%,#4b1d29 0%,transparent 49%),#10090d; }
 .age-gate__brand { justify-content:center; }
-.age-gate__brand img { display:block; width:min(265px,78vw); height:auto; }
+.age-gate__brand img { display:block; width:86px; height:64px; max-width:100%; }
 .age-gate__rule b,.age-gate__eyebrow,.age-gate h1 em { color:#e0aaa2; }
-.admin-brand-logo { display:block; width:164px; max-width:100%; height:auto; max-height:48px; object-fit:contain; }
-.admin-login-brand-logo { display:block; width:190px; max-width:100%; height:auto; max-height:56px; object-fit:contain; }
+.admin-brand-logo { display:block; width:49px; height:36px; max-width:100%; }
+.admin-login-brand-logo { display:block; width:76px; height:56px; max-width:100%; }
 
 .admin-v2.admin-v2 { --accent:#8b1e35; --accent2:#a21f3b; }
 .admin-v2.admin-v2[data-theme="dark"] { --accent:#b52b43; --accent2:#d05b6b; }
@@ -115,10 +115,12 @@
 }
 .admin-v2.admin-v2 .btn-primary { background:linear-gradient(110deg,#a51f39,#c34a5b); border-color:#b52b43; color:#fff7ef; }
 @media (max-width:760px) {
-  .public-brand-logo { width:148px; max-height:46px; }
+  .public-brand-logo { width:49px; height:36px; }
   .public-age-pill-icon { width:38px; height:20px; }
-  .public-shell .public-footer__brand img { width:132px; }
+  .public-shell .public-footer__brand img { width:40px; height:30px; }
 }
 
-/* Preserve the supplied artwork and its dark backing in either admin theme. */
-.public-brand-logo, .public-footer__brand img, .age-gate__brand img, .admin-brand-logo, .admin-login-brand-logo { border-radius: 5px; object-fit: contain; }
+/* Use the approved left-hand symbol everywhere; crop only the square icon's vertical padding in the UI. */
+.public-brand-logo, .public-footer__brand img, .age-gate__brand img, .admin-brand-logo, .admin-login-brand-logo, .boot-brand-logo { border-radius: 4px; object-fit: cover; object-position:center; flex-shrink:0; }
+.boot-brand-logo { display:block; width:56px; height:42px; }
+.age-gate__brand { margin-bottom:24px; }
