@@ -108,6 +108,8 @@ for (const [name, engine, viewport] of [
       await confirm.getByRole("button", { name: "新分类", exact: true }).click();
       await confirm.getByRole("button", { name: "确认修改分类", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".admin-confirm[open]"));
+      await page.getByText("已更新 2 条资源。", { exact: false }).waitFor();
+      await page.locator(".admin-batchbar").waitFor({ state: "hidden" });
       assert.equal(batches.length, 1);
       assert.deepEqual(batches[0].ids.sort(), [first, second].sort());
       assert.equal(batches[0].category, "新分类");

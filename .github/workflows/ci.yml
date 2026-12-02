@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pin the runner OS to the supported Playwright browser dependency baseline.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18-alpine
