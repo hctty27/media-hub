@@ -1,8 +1,9 @@
 import { createRouter,createWebHistory,type RouteRecordRaw } from "vue-router";
 const routes:RouteRecordRaw[]=[
   {path:"/",name:"home",component:()=>import("../pages/HomePage.vue")},
-  {path:"/videos",name:"videos",component:()=>import("../pages/BrowsePage.vue")},
-  {path:"/photos",name:"photos",component:()=>import("../pages/BrowsePage.vue")},
+  // Legacy bookmarks resolve to the unified catalog, not separate media pages.
+  {path:"/videos",redirect:to=>({name:"search",query:to.query,hash:to.hash})},
+  {path:"/photos",redirect:to=>({name:"search",query:to.query,hash:to.hash})},
   {path:"/search",name:"search",component:()=>import("../pages/BrowsePage.vue")},
   {path:"/resources/:slug",name:"resource-detail",component:()=>import("../pages/ResourceDetailPage.vue")},
   {path:"/age-check",name:"age-check",component:()=>import("../pages/AgeGatePage.vue")},
@@ -21,7 +22,7 @@ router.beforeEach(to=>{
 });
 router.afterEach(to=>{
   const titles:Record<string,string>={
-    home:"FRAME — 私人媒体档案",videos:"视频资源 — FRAME",photos:"图片画廊 — FRAME",
+    home:"FRAME — 私人媒体档案",
     search:"搜索内容 — FRAME",admin:"管理后台 — FRAME","age-check":"年龄访问确认 — FRAME",
     "resource-detail":"媒体合集 — FRAME","not-found":"页面不存在 — FRAME",
   };
