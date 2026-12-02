@@ -180,10 +180,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .public-header-search kbd{padding:3px 5px;border:1px solid #ffffff20;border-radius:4px;color:#8f8792;font-size:9px}
 .public-header__actions{display:flex;align-items:center;gap:14px}
 .public-age-pill{padding:4px 7px;border:1px solid #bd8ca24d;border-radius:5px;color:#dcb0c2;font-size:9px;font-weight:700;letter-spacing:1px}
-.public-admin-link{white-space:nowrap;color:#a69ca7;font-size:10px}
-.public-admin-link:hover{color:var(--p-accent-strong)}
 .public-icon-button{display:none;width:36px;height:36px;border:1px solid #ffffff1a;border-radius:8px;background:#17151b;color:#e8dfe5;font-size:18px}
-.public-mobile-search-panel,.public-mobile-menu{display:none}
+.public-mobile-search-panel{display:none}
 .public-container{width:min(1440px,92%);margin:0 auto}
 .public-home{padding-top:26px}
 .public-hero{position:relative;isolation:isolate;min-height:540px;display:flex;align-items:center;overflow:hidden;border:1px solid #ffffff16;border-radius:19px;background:#1a151b}
@@ -369,14 +367,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .public-header__inner{width:92%;height:65px;display:flex;gap:14px}
   .public-brand-mark{width:34px;height:34px}
   .public-brand-copy strong{font-size:17px}
-  .public-nav,.public-header-search,.public-admin-link{display:none}
+  .public-nav,.public-header-search{display:none}
   .public-header__actions{margin-left:auto;gap:8px}
-  .public-icon-button{display:block}
+  .public-icon-button{display:block;width:44px;height:44px}
   .public-mobile-search-panel{display:flex;gap:8px;padding:10px 4%;border-top:1px solid #ffffff12;background:#100e13}
-  .public-mobile-search-panel input{min-width:0;flex:1;padding:0 11px;border:1px solid #ffffff20;border-radius:7px;background:#1a171e;color:#fff;font-size:11px}
-  .public-mobile-menu{position:absolute;right:4%;top:calc(100% + 7px);display:grid;min-width:185px;gap:2px;padding:8px;border:1px solid #ffffff1e;border-radius:10px;background:#17141b;box-shadow:0 16px 38px #0009}
-  .public-mobile-menu a{padding:11px 12px;border-radius:6px;color:#d8cbd6;font-size:12px}
-  .public-mobile-menu a:hover{background:#302431;color:#efc3d4}
+  .public-mobile-search-panel input{min-width:0;flex:1;padding:0 11px;border:1px solid #ffffff20;border-radius:7px;background:#1a171e;color:#fff;font-size:16px;min-height:44px}
   .public-container,.public-footer{width:92%}
   .public-home{padding-top:14px}
   .public-hero{min-height:480px;border-radius:13px}
