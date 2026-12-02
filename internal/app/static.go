@@ -31,7 +31,7 @@ func renderFrontendHTML(content []byte, title, description string) string {
 // embedded schema, source files or an HTML fallback for missing assets.
 func isPublicBrandAsset(name string) bool {
 	switch name {
-	case "favicon.svg", "mp-logo.webp", "mp-icon.webp", "mp-symbol.webp", "18-plus.svg":
+	case "favicon.svg", "mp-logo.webp", "mp-icon.webp", "mp-symbol.webp", "mp-symbol-transparent.webp", "18-plus.svg":
 		return true
 	default:
 		return false

@@ -16,7 +16,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
   <main class="age-gate">
     <div class="age-gate__grain"></div>
     <section class="age-gate__card">
-      <div class="age-gate__brand"><img src="/mp-symbol.webp" alt="MP Adult Media"></div>
+      <div class="age-gate__brand"><img src="/mp-symbol-transparent.webp" alt="MP Adult Media"></div>
       <div class="age-gate__rule"><span></span><b>18+</b><span></span></div>
       <p class="age-gate__eyebrow">AGE-RESTRICTED CONTENT</p>
       <h1>这里的内容，<br><em>仅面向成年人。</em></h1>
