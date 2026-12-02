@@ -22,12 +22,12 @@ router.beforeEach(to=>{
 });
 router.afterEach(to=>{
   const titles:Record<string,string>={
-    home:"FRAME — 私人媒体档案",
-    search:"搜索内容 — FRAME",admin:"管理后台 — FRAME","age-check":"年龄访问确认 — FRAME",
-    "resource-detail":"媒体合集 — FRAME","not-found":"页面不存在 — FRAME",
+    home:"MP — 媒体平台",
+    search:"搜索内容 — MP",admin:"管理后台 — MP","age-check":"年龄访问确认 — MP",
+    "resource-detail":"媒体合集 — MP","not-found":"页面不存在 — MP",
   };
   if(to.name!=="resource-detail")document.title=titles[String(to.name)]??titles.home!;
-  const description="FRAME 私人媒体档案。按分类发现、浏览和管理媒体合集。仅限达到当地法定成年年龄的用户访问。";
+  const description="MP 媒体平台。发现、浏览和探索精选图片与视频内容。仅限达到当地法定成年年龄的用户访问。";
   document.querySelector('meta[name="description"]')?.setAttribute("content",description);
   document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
   document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);
