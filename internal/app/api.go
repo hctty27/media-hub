@@ -320,7 +320,7 @@ func (a *App) adminDriveStatus(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) adminDriveConnect(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.GoogleClientID == "" {
-		writeError(w, http.StatusBadRequest, "configure Google OAuth client and redirect URL first")
+		writeError(w, http.StatusBadRequest, "configure Google OAuth client first")
 		return
 	}
 	redirectURL, err := publicOrigin(r)

@@ -19,7 +19,7 @@ type Config struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	GoogleRootFolderID string
-	CloudflareZoneID string
+	CloudflareZoneID          string
 	CloudflareCachePurgeToken string
 }
 

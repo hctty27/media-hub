@@ -41,7 +41,7 @@
 
 `hcsi.cc` Zone 同时承载多个子域名（包括 `mp.hcsi.cc`、`tgb.hcsi.cc`、`stock.hcsi.cc`、`cpa.hcsi.cc`、`cuk.hcsi.cc`）。因此，MediaHub 的反爬规则必须按 Host 限定，不要开启会影响整个 Zone 的全站 Bot Fight Mode、AI Crawl Control 或全局 robots 托管。
 
-当前 WAF 自定义规则集名称为 **MediaHub scoped anti-scraping**，匹配条件均包含：
+域名迁移时，需要把现有 WAF 自定义规则集 **MediaHub scoped anti-scraping** 中的 Host 条件从旧域名 `media.hcsi.cc` 改为新域名 `mp.hcsi.cc`。迁移完成后，规则应匹配：
 
 ```text
 http.host eq "mp.hcsi.cc"

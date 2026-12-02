@@ -15,7 +15,7 @@
 - 同步不会自动公开资源。管理员需要逐条编辑标题、描述、分类，并勾选“发布到公开网站”。
 - 公开图片使用带水印的预览图，原图仅管理员可访问；公开视频使用短时效 HMAC 签名的 Range 代理 URL，不暴露 Google Drive 文件 ID。
 - robots.txt 禁止所有爬虫，停用 sitemap，并通过 X-Robots-Tag 声明不索引。
-- Cloudflare WAF 按 `mp.hcsi.cc` Host 限定：拦截已知 AI 爬虫 User-Agent，对常见自动化客户端发起 Managed Challenge。
+- Cloudflare WAF 规则需按 `mp.hcsi.cc` Host 限定：拦截已知 AI 爬虫 User-Agent，对常见自动化客户端发起 Managed Challenge。
 - Docker Compose、健康检查、CI 和显式触发的 GHCR Release 工作流。
 
 ## 前端开发
