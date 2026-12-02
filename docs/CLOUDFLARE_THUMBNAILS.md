@@ -40,3 +40,8 @@ done
 
 
 如需更换规范缓存域名，需要同步修改 Go 常量 `canonicalThumbnailHostname` 和 Cloudflare Cache Rule 的 Host 条件；OAuth 回调域名仍会根据当前可信请求自动生成。
+
+
+## 管理员私有预览
+
+`/api/admin/` 下的详情、原图、缩略图和视频接口均需登录且返回 `Cache-Control: private, no-store`，不得通过任何 Cloudflare Cache Rule 强制缓存。若存在覆盖全站的缓存规则，应添加针对 `starts_with(http.request.uri.path, "/api/admin/")` 的 Bypass cache 规则，并确保后续匹配规则不会覆盖它。可在未登录窗口验证接口返回 401，登录后验证正常响应的 `CF-Cache-Status` 不为 HIT。不要将管理媒体 URL 加入公开缩略图缓存规则。

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { getAdminResource } from "../../api/admin";
 import type { MediaAsset, ResourceDetail } from "../../types/resource";
 import AdminIcon from "./AdminIcon.vue";
@@ -10,6 +10,9 @@ const error=ref("");
 const kind=ref<"all"|"image"|"video">("all");
 const limit=ref(24);
 const active=ref<MediaAsset|null>(null);
+const player=ref<HTMLElement|null>(null);
+const playable=computed(()=>assets.value.filter(a=>!!a.content_url));
+const activeIndex=computed(()=>playable.value.findIndex(a=>a.id===active.value?.id));
 const failed=ref(new Set<string>());
 const mediaError=ref(false);
 let request:AbortController|undefined;
@@ -23,8 +26,13 @@ async function load(){
   catch(e){if(!controller.signal.aborted)error.value=e instanceof Error?e.message:"无法加载预览"}
   finally{if(request===controller)loading.value=false}
 }
-function choose(asset:MediaAsset){if(!asset.content_url)return;mediaError.value=false;active.value=asset}
-function move(step:number){if(!active.value)return;const i=assets.value.findIndex(a=>a.id===active.value?.id);const next=assets.value[i+step];if(next?.content_url)choose(next)}
+async function choose(asset:MediaAsset){
+  if(!asset.content_url)return;
+  mediaError.value=false;active.value=asset;
+  await nextTick();
+  if(active.value?.id===asset.id)player.value?.scrollIntoView({block:"start",behavior:"auto"});
+}
+function move(step:number){const next=playable.value[activeIndex.value+step];if(next)void choose(next)}
 function closeMedia(){active.value=null;mediaError.value=false}
 watch(()=>props.id,()=>{kind.value="all";void load()},{immediate:true});
 watch(kind,()=>{limit.value=24;closeMedia()});
@@ -42,12 +50,12 @@ onUnmounted(()=>request?.abort());
       <div class="admin-preview-filters" role="group" aria-label="媒体类型">
         <button v-for="option in (['all','image','video'] as const)" :key="option" type="button" class="btn" :aria-pressed="kind===option" @click="kind=option">{{option==='all'?'全部 '+detail.asset_count:option==='image'?'图片 '+detail.image_count:'视频 '+detail.video_count}}</button>
       </div>
-      <section v-if="active" class="admin-preview-player" aria-label="当前媒体">
+      <section v-if="active" ref="player" class="admin-preview-player" aria-label="当前媒体">
         <div class="admin-preview-player-head"><strong>{{active.name}}</strong><button class="btn" type="button" @click="closeMedia">关闭</button></div>
         <div v-if="mediaError" class="notice error" role="alert">媒体暂时无法打开，请检查 Drive 授权或文件格式。<button class="btn" type="button" @click="closeMedia">返回</button></div>
         <img v-else-if="active.mime_type.startsWith('image/')" :key="active.id" :src="active.content_url" :alt="active.name" @error="mediaError=true">
         <video v-else-if="active.mime_type.startsWith('video/')" :key="active.id" :src="active.content_url" controls playsinline preload="metadata" @error="mediaError=true"/>
-        <div class="admin-preview-player-actions"><button class="btn" type="button" @click="move(-1)" :disabled="assets.findIndex(a=>a.id===active?.id)<=0">上一项</button><button class="btn" type="button" @click="move(1)" :disabled="assets.findIndex(a=>a.id===active?.id)>=assets.length-1">下一项</button></div>
+        <div class="admin-preview-player-actions"><button class="btn" type="button" @click="move(-1)" :disabled="activeIndex<=0">上一项</button><span class="muted">{{activeIndex+1}} / {{playable.length}}</span><button class="btn" type="button" @click="move(1)" :disabled="activeIndex>=playable.length-1">下一项</button></div>
       </section>
       <div v-if="!assets.length" class="admin-preview-message">此资源没有对应类型的文件。</div>
       <div v-else class="admin-preview-grid">

@@ -125,4 +125,8 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	if w.Code!=200 {t.Fatal("logout failed")}
 	w=frontendRequest(h,"GET","/api/admin/me","",cookie)
 	if w.Code!=401 {t.Fatal("logged-out session remains valid")}
+	for _, endpoint := range []string{previewPath, adminMedia, adminMedia+"?thumbnail=1"} {
+		w=frontendRequest(h,"GET",endpoint,"",cookie)
+		if w.Code!=401 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatalf("logged-out private preview remains accessible: %s",endpoint)}
+	}
 }

@@ -236,3 +236,6 @@
   .admin-v2 .admin-gallery-info .admin-row-actions{width:100%;justify-content:stretch}
   .admin-v2 .admin-gallery-info .admin-row-actions>.btn{flex:1}
 }
+
+/* Keep the selected media below the sticky drawer heading. */
+.admin-preview-player{scroll-margin-top:80px}
