@@ -427,7 +427,7 @@ func (a *App) adminStartSync(w http.ResponseWriter, r *http.Request) {
 	purgeOrigin := ""
 	if a.thumbnailCDNEnabled() {
 		var err error
-		purgeOrigin, err = publicOrigin(r)
+		purgeOrigin, err = thumbnailCacheOrigin(r)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "could not determine trusted Cloudflare public domain for cache invalidation")
 			return
