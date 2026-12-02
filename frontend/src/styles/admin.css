@@ -75,3 +75,107 @@
 
 .admin-category-list{display:grid;gap:8px;margin-top:16px}.admin-category-row{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);transition:border-color .16s ease,background .16s ease}.admin-category-row:hover{border-color:var(--muted);background:var(--panel2)}.admin-category-link{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:3px}.admin-category-symbol{width:38px;height:38px;display:grid;place-items:center;border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);flex-shrink:0}.admin-category-link>span:nth-child(2){display:grid;gap:4px;min-width:0}.admin-category-link strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-category-link small{font-size:11px;color:var(--muted)}.admin-category-link>svg:last-child{margin-left:auto;color:var(--muted);flex-shrink:0}.admin-dialog-label{font-size:12px;font-weight:600;margin-top:5px}.admin-v2 .admin-confirm input{width:100%;height:42px;padding:0 11px}
 @media(max-width:440px){.admin-category-row{padding:7px}.admin-category-row>.btn{padding:7px 9px}}
+
+
+/* Responsive workbench: layout changes independently of persisted view preference. */
+.admin-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.admin-v2 .admin-menu-toggle{display:none}
+.admin-v2 .admin-workarea,.admin-v2 .admin-content,.admin-v2 .admin-card{min-width:0}
+.admin-v2 .admin-sidebar{overflow-y:auto;overscroll-behavior:contain}
+.admin-v2 .admin-status,.admin-v2 .notice,.admin-v2 .admin-resource-title,.admin-v2 .admin-resource-meta{overflow-wrap:anywhere}
+.admin-select-all{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;color:var(--text);font-size:13px;cursor:pointer}
+.admin-gallery>.admin-select-all{grid-column:1/-1}
+.admin-mobile-library{display:grid;gap:10px}
+.admin-mobile-resource{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.admin-mobile-resource-main{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.admin-mobile-cover{display:grid;place-items:center;flex:none;width:96px;aspect-ratio:4/3;padding:0;border:0;border-radius:7px;overflow:hidden;background:var(--panel2);color:var(--muted)}
+.admin-mobile-cover img{width:100%;height:100%;object-fit:cover}
+.admin-mobile-resource-info{display:grid;gap:6px;flex:1;min-width:0}
+.admin-mobile-resource-info>strong{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.admin-mobile-resource-info>span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.admin-mobile-resource-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.admin-editor-summary{flex:1;min-width:0}
+.admin-editor-field{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600}
+.admin-v2 .admin-editor-field input,.admin-v2 .admin-editor-field textarea{width:100%;min-width:0;font-weight:400}
+.admin-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.admin-v2 .admin-drawer .admin-resource-top{flex-wrap:wrap}
+.admin-v2 .admin-drawer .admin-actions{width:100%;margin-left:0;justify-content:flex-end;align-items:center}
+.admin-v2 .admin-pagination .public-pagination{flex-wrap:wrap;gap:8px;margin:20px 0 0}
+.admin-v2 .admin-pagination .public-pagination>span{color:var(--muted);font-size:12px}
+.admin-v2 .admin-pagination .public-button{color:var(--text);background:var(--panel);border:1px solid var(--line);min-height:36px}
+.admin-v2 .admin-pagination .public-button:hover{color:var(--text);border-color:var(--muted)}
+.admin-v2 .admin-confirm{max-height:calc(100dvh - 32px);overflow:auto}
+@media(min-width:1001px) and (max-width:1439px){
+  .admin-workspace{grid-template-columns:190px minmax(0,1fr)}
+  .admin-content{padding-inline:clamp(16px,2vw,28px)}
+  .admin-topline{padding-inline:20px}
+  .admin-sidebar{padding-inline:10px}
+}
+@media(max-width:1000px){
+  .admin-workspace{grid-template-columns:minmax(0,1fr)}
+  .admin-v2 .admin-sidebar{position:sticky;top:0;height:auto;max-height:100dvh;overflow-y:auto;gap:12px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));border-right:0;border-bottom:1px solid var(--line)}
+  .admin-v2 .admin-menu-toggle{display:inline-flex;min-height:44px}
+  .admin-sidebar .admin-nav,.admin-sidebar .admin-sidebar-bottom{display:none}
+  .admin-sidebar.is-menu-open .admin-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;gap:6px}
+  .admin-sidebar.is-menu-open .admin-sidebar-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:0}
+  .admin-v2 .admin-nav a{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+  .admin-v2 .admin-topline{position:static;padding:10px 16px;min-height:0;flex-wrap:wrap}
+  .admin-v2 .admin-top-actions{flex-wrap:wrap;gap:8px}
+  .admin-content{padding:22px max(16px,env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  .admin-v2 .admin-batchbar{position:static;box-shadow:none}
+  .admin-v2 .admin-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .admin-v2 .admin-filters select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+  .admin-v2 .admin-library-toolbar{align-items:stretch}
+  .admin-v2 .admin-search input{flex:1;width:100%}
+  .admin-v2 .admin-table-scroll{max-width:100%}
+  .admin-v2 .admin-drawer{padding:16px}
+  .admin-v2 .admin-drawer-head{top:-16px}
+  .admin-v2 .admin-row input{min-width:0;max-width:100%}
+}
+@media(max-width:767px){
+  .admin-v2 .btn,.admin-v2 select,.admin-v2 .admin-view-switch button,.admin-v2 .admin-pagination .public-button{min-height:44px}
+  .admin-v2 input:not([type=checkbox]),.admin-v2 select,.admin-v2 textarea{font-size:16px;min-height:44px;max-width:100%}
+  .admin-v2 input[type=checkbox]{width:20px;height:20px;flex:none}
+  .admin-v2 .checkline{min-height:44px}
+  .admin-v2 .admin-card{padding:12px;margin:12px 0}
+  .admin-v2 .admin-heading{flex-wrap:wrap;gap:12px}
+  .admin-v2 .admin-heading h1{font-size:24px}
+  .admin-v2 .admin-heading>div{min-width:0}
+  .admin-metrics,.admin-skeleton.is-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .admin-metric,.admin-skeleton-metric{padding:12px}
+  .admin-metric strong{font-size:20px}
+  .admin-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .admin-shortcuts a{min-width:0;padding:10px;font-size:13px}
+  .admin-shortcuts a strong{overflow-wrap:anywhere}
+  .admin-v2 .admin-search{flex-basis:100%}
+  .admin-v2 .admin-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .admin-v2 .admin-batchbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+  .admin-v2 .admin-batchbar strong{grid-column:1/-1}
+  .admin-v2 .admin-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .admin-v2 .admin-gallery-info{padding:9px}
+  .admin-v2 .admin-gallery-info>div .btn{flex:1}
+  .admin-v2 .admin-gallery-info strong{white-space:normal;overflow-wrap:anywhere}
+  .admin-v2 .admin-gallery-info small{overflow-wrap:anywhere}
+  .admin-v2 .admin-drawer{width:100%;height:100dvh;max-height:100dvh;max-width:none;padding:16px 12px calc(16px + env(safe-area-inset-bottom));border:0}
+  .admin-v2 .admin-drawer .admin-resource{padding:12px}
+  .admin-v2 .admin-drawer-head .btn{min-width:44px}
+  .admin-v2 .admin-editor-actions{position:sticky;bottom:0;z-index:1;background:var(--panel);padding:10px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  .admin-v2 .admin-confirm{padding:16px;max-height:calc(100dvh - 32px)}
+  .admin-v2 .admin-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .admin-v2 .admin-confirm-actions .btn{white-space:normal}
+  .admin-v2 .admin-row{gap:8px}
+  .admin-v2 .admin-row input{width:100%;flex-basis:100%}
+  .admin-v2 .admin-category-row{gap:8px;padding:8px}
+  .admin-v2 .admin-dismiss{width:36px;height:36px}
+  .admin-v2 .notice{padding-right:48px}
+  .admin-login-screen{padding:16px}
+}
+@media(max-width:360px){
+  .admin-v2 .admin-content{padding-inline:10px}
+  .admin-v2 .admin-card{padding:10px}
+  .admin-mobile-cover{width:72px}
+  .admin-mobile-resource{padding:10px}
+  .admin-v2 .admin-gallery{grid-template-columns:minmax(0,1fr)}
+  .admin-v2 .admin-shortcuts a{gap:6px}
+  .admin-v2 .admin-login-card{padding:18px}
+}
