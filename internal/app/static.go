@@ -63,6 +63,13 @@ func (a *App) frontendAsset(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(content))
 }
 
+// Legacy catalog URLs retain bookmarks and search parameters without rendering a separate page.
+func (a *App) legacyCatalogRedirect(w http.ResponseWriter, r *http.Request) {
+	target := &url.URL{Path: "/search", RawQuery: r.URL.RawQuery}
+	w.Header().Set("Cache-Control", "no-cache")
+	http.Redirect(w, r, target.String(), http.StatusPermanentRedirect)
+}
+
 func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	content, err := embedded.ReadFile("web/dist/index.html")
 	if err != nil {
@@ -72,10 +79,6 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	title, description := frontendTitle, frontendDescription
 	status := http.StatusOK
 	switch r.URL.Path {
-	case "/videos":
-		title = "视频资源 — FRAME"
-	case "/photos":
-		title = "图片资源 — FRAME"
 	case "/search":
 		title = "搜索 — FRAME"
 		w.Header().Set("X-Robots-Tag", "noindex")
@@ -137,9 +140,7 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
 	}
 	result := urlSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
 	base := a.baseURL(r)
-	for _, page := range []string{"/", "/videos", "/photos"} {
-		result.URLs = append(result.URLs, urlEntry{Loc: base + page})
-	}
+	result.URLs = append(result.URLs, urlEntry{Loc: base + "/"})
 	for rows.Next() {
 		var slug string
 		var updatedAt time.Time
