@@ -27,11 +27,11 @@ func renderFrontendHTML(content []byte, title, description string) string {
 	).Replace(string(content))
 }
 
-// Only expose Vite-generated assets and the explicit public brand SVGs; never expose
+// Only expose Vite-generated assets and the explicit public brand assets; never expose
 // embedded schema, source files or an HTML fallback for missing assets.
 func isPublicBrandAsset(name string) bool {
 	switch name {
-	case "favicon.svg", "mp-logo.svg", "mp-logo-light.svg", "mp-icon.svg", "18-plus.svg":
+	case "favicon.svg", "mp-logo.webp", "mp-icon.webp", "18-plus.svg":
 		return true
 	default:
 		return false
@@ -55,6 +55,8 @@ func (a *App) frontendAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	case ".svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
+	case ".webp":
+		w.Header().Set("Content-Type", "image/webp")
 	default:
 		if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
 			w.Header().Set("Content-Type", ct)

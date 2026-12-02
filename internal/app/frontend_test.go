@@ -83,9 +83,13 @@ func TestEmbeddedViteAssets(t *testing.T) {
 		cached := httptest.NewRecorder();h.ServeHTTP(cached,r)
 		if cached.Code != http.StatusNotModified { t.Fatalf("ETag validation failed: %d",cached.Code) }
 	}
-	for _, asset := range []string{"/favicon.svg", "/mp-logo.svg", "/mp-logo-light.svg", "/mp-icon.svg", "/18-plus.svg"} {
+	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/18-plus.svg"} {
 		w := frontendRequest(h, "GET", asset, "", nil)
-		if w.Code != 200 || w.Body.Len() == 0 || !strings.Contains(w.Header().Get("Content-Type"), "image/svg+xml") {
+		wantType := "image/svg+xml"
+		if strings.HasSuffix(asset, ".webp") {
+			wantType = "image/webp"
+		}
+		if w.Code != 200 || w.Body.Len() == 0 || !strings.Contains(w.Header().Get("Content-Type"), wantType) {
 			t.Fatalf("brand asset unavailable: %s (%d)", asset, w.Code)
 		}
 		if !strings.Contains(w.Header().Get("Cache-Control"), "max-age=300") {
