@@ -55,7 +55,7 @@ watch(()=>route.params.slug,()=>{shown.value=24;selected.value=null;failedThumbn
 watch(item,async value=>{
   relatedController?.abort();related.value=[];
   if(!value)return;
-  document.title=value.title+" — FRAME";
+  document.title=value.title+" — MP";
   const description=value.description||"精选媒体合集。发现值得观看和收藏的内容。";
   document.querySelector('meta[name="description"]')?.setAttribute("content",description);
   document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
@@ -71,7 +71,7 @@ onScopeDispose(()=>relatedController?.abort());
     <div v-if="loading&&!item" class="public-loading" role="status"><span class="public-loader"></span>正在打开资源…</div>
     <div v-else-if="error" class="public-error" role="alert"><strong>资源暂时无法打开</strong><p>{{error}}</p><button class="public-button public-button--outline" @click="reload">重新加载</button></div>
     <template v-else-if="item">
-      <nav class="public-breadcrumb" aria-label="面包屑"><RouterLink to="/">FRAME</RouterLink><span>/</span><RouterLink :to="{name:'search',query:{category:item.category}}">{{item.category}}</RouterLink><span>/</span><span>{{item.title}}</span></nav>
+      <nav class="public-breadcrumb" aria-label="面包屑"><RouterLink to="/">MP</RouterLink><span>/</span><RouterLink :to="{name:'search',query:{category:item.category}}">{{item.category}}</RouterLink><span>/</span><span>{{item.title}}</span></nav>
       <section class="public-detail-hero public-detail-hero--compact">
         <aside class="public-detail-info">
           <h1>{{item.title}}</h1>
@@ -95,7 +95,7 @@ onScopeDispose(()=>relatedController?.abort());
           <div v-for="(column,columnIndex) in photoColumns" :key="columnIndex" class="public-photo-column">
             <button v-for="asset in column" :key="asset.id" class="public-photo-card" :aria-label="'查看图片 '+asset.name" @click="selected=asset">
               <img v-if="asset.thumbnail_url&&!failedThumbnails.has(asset.id)" :src="asset.thumbnail_url" :alt="asset.name" :width="asset.width||undefined" :height="asset.height||undefined" loading="lazy" decoding="async" @error="failedThumbnails.add(asset.id)">
-              <div v-else class="public-photo-placeholder" :style="{ aspectRatio: asset.width>0&&asset.height>0 ? asset.width+' / '+asset.height : '4 / 3' }"><span>F</span></div>
+              <div v-else class="public-photo-placeholder" :style="{ aspectRatio: asset.width>0&&asset.height>0 ? asset.width+' / '+asset.height : '4 / 3' }"><span>MP</span></div>
               <span>{{asset.name}}</span>
             </button>
           </div>

@@ -17,9 +17,9 @@ function search() {
 <template>
   <header class="public-header">
     <div class="public-header__inner">
-      <RouterLink class="public-brand" to="/" aria-label="FRAME 首页">
-        <span class="public-brand-mark">F</span>
-        <span class="public-brand-copy"><strong>FRAME</strong></span>
+      <RouterLink class="public-brand" to="/" aria-label="MP 首页">
+        <span class="public-brand-mark">MP</span>
+        <span class="public-brand-copy"><strong>MP</strong><small>MEDIA PLATFORM</small></span>
       </RouterLink>
       <nav class="public-nav" aria-label="主导航">
         <RouterLink to="/" exact-active-class="is-active">发现</RouterLink>

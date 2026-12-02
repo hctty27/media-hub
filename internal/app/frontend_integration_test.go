@@ -30,7 +30,7 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	w:=frontendRequest(h,"GET","/api/health","",nil)
 	if w.Code!=200 { t.Fatalf("health: %d",w.Code) }
 	w=frontendRequest(h,"GET","/resources/"+slug,"",nil)
-	if w.Code!=200 || !strings.Contains(w.Body.String(),"测试 &lt;资源&gt; — FRAME") || !strings.Contains(w.Body.String(),"描述 &#34;内容&#34;") {t.Fatalf("SEO: %d %s",w.Code,w.Body.String())}
+	if w.Code!=200 || !strings.Contains(w.Body.String(),"测试 &lt;资源&gt; — MP") || !strings.Contains(w.Body.String(),"描述 &#34;内容&#34;") {t.Fatalf("SEO: %d %s",w.Code,w.Body.String())}
 	var detail ResourceDetail
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil),&detail)
 	if detail.ID!=id || len(detail.Assets)!=1 || detail.ImageCount!=1 {t.Fatalf("detail mismatch: %+v",detail)}

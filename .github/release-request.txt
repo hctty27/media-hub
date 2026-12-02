@@ -1,2 +1,3 @@
-request: 2026-12-02-mediahub-auto-origin
-source: PR #21 squash 0d0cfbfda43f624621414caa770ae82a1fd628eb
+request: 2026-12-02-mp-rebrand
+source: PR #24
+reason: publish MP brand refresh to GHCR after merge

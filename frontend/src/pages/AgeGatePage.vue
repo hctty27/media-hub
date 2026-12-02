@@ -16,7 +16,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
   <main class="age-gate">
     <div class="age-gate__grain"></div>
     <section class="age-gate__card">
-      <div class="age-gate__brand"><span class="public-brand-mark">F</span><span><strong>FRAME</strong><small>PRIVATE MEDIA ARCHIVE</small></span></div>
+      <div class="age-gate__brand"><span class="public-brand-mark">MP</span><span><strong>MP</strong><small>PRIVATE MEDIA PLATFORM</small></span></div>
       <div class="age-gate__rule"><span></span><b>18+</b><span></span></div>
       <p class="age-gate__eyebrow">AGE-RESTRICTED CONTENT</p>
       <h1>这里的内容，<br><em>仅面向成年人。</em></h1>
@@ -26,7 +26,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
         <button class="public-button public-button--quiet" type="button" :disabled="leaving" @click="leave">我未满 18 岁，离开网站</button>
       </div>
       <p class="age-gate__notice">年龄声明原型：当前仅记录本次浏览会话的自我声明，尚未接入第三方年龄核验服务，不代表已满足所有地区的法定年龄验证要求。</p>
-      <div class="age-gate__footer"><span>FRAME · PRIVATE BY DESIGN</span><span>CONTENT ACCESS · 18+</span></div>
+      <div class="age-gate__footer"><span>MP · PRIVATE BY DESIGN</span><span>CONTENT ACCESS · 18+</span></div>
     </section>
   </main>
 </template>
