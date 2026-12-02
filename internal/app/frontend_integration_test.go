@@ -35,7 +35,9 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil),&detail)
 	if detail.ID!=id || len(detail.Assets)!=1 || detail.ImageCount!=1 {t.Fatalf("detail mismatch: %+v",detail)}
 	thumbURL := publicThumbnailURL(id,detail.Assets[0].ID)
-	if detail.CoverURL!=thumbURL || detail.Assets[0].ThumbnailURL!=thumbURL {t.Fatal("public thumbnails must use isolated route")}
+	if detail.CoverURL!=thumbURL || detail.Assets[0].ThumbnailURL!=thumbURL || detail.Assets[0].ContentURL!=thumbURL {t.Fatal("public image content must use the isolated thumbnail route")}
+	w=frontendRequest(h,"GET","/api/public/assets/"+detail.Assets[0].ID+"/content","",nil)
+	if w.Code!=http.StatusForbidden {t.Fatal("public original image endpoint must reject unsigned access")}
 	w=frontendRequest(h,"GET",thumbURL+"?unexpected=1","",nil)
 	if w.Code!=404 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("noncanonical thumbnail request must not be cached")}
 	var list struct{Items []ResourceCard;Total int}
