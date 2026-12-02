@@ -15,6 +15,21 @@ import (
 )
 
 const publicThumbnailPrefix = "/api/public/thumbnails/"
+const canonicalThumbnailHostname = "mp.hcsi.cc"
+
+// thumbnailCacheOrigin validates the incoming Cloudflare request but always
+// targets the one hostname configured for shared caching. This keeps cache
+// invalidation correct even when admins access the app through an alias.
+func thumbnailCacheOrigin(r *http.Request) (string, error) {
+	if _, err := publicOrigin(r); err != nil {
+		return "", err
+	}
+	return "https://" + canonicalThumbnailHostname, nil
+}
+
+func isCanonicalThumbnailHost(host string) bool {
+	return strings.EqualFold(host, canonicalThumbnailHostname)
+}
 
 var canonicalThumbnailUUID = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -73,8 +88,8 @@ func (a *App) publicThumbnail(w http.ResponseWriter, r *http.Request) {
 	}
 	edge := false
 	if a.thumbnailCDNEnabled() {
-		_, originErr := publicOrigin(r)
-		edge = originErr == nil
+		_, originErr := thumbnailCacheOrigin(r)
+		edge = originErr == nil && isCanonicalThumbnailHost(r.Host)
 	}
 	if !a.serveThumbnail(w, r, client, driveID, version, hint, false, edge) {
 		http.NotFound(w, r)
@@ -87,9 +102,9 @@ func (a *App) purgeThumbnailPrefix(r *http.Request, resourceID string) error {
 	if !a.thumbnailCDNEnabled() {
 		return nil
 	}
-	origin, err := publicOrigin(r)
+	origin, err := thumbnailCacheOrigin(r)
 	if err != nil {
-		return fmt.Errorf("could not determine public origin for cache purge: %w", err)
+		return fmt.Errorf("could not determine trusted Cloudflare request for cache purge: %w", err)
 	}
 	return a.purgeThumbnailPrefixAtOrigin(origin, resourceID)
 }
@@ -104,7 +119,7 @@ func (a *App) purgeThumbnailPrefixAtOrigin(origin, resourceID string) (err error
 		}
 	}()
 	u, err := url.Parse(origin)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !isHCsiHost(strings.ToLower(u.Hostname())) || u.Port() != "" {
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !isCanonicalThumbnailHost(u.Hostname()) || u.Port() != "" {
 		return fmt.Errorf("invalid public origin")
 	}
 	prefix := u.Host + publicThumbnailPrefix
