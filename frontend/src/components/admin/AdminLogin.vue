@@ -12,7 +12,7 @@ function submit() {
 </script>
 <template>
   <section class="admin-login-card">
-    <div class="admin-login-brand"><img class="admin-login-brand-logo" src="/mp-logo.webp" alt="MP Adult Media"></div>
+    <div class="admin-login-brand"><img class="admin-login-brand-logo" src="/mp-symbol.webp" alt="MP Adult Media"></div>
     <div class="admin-login-icon"><AdminIcon name="cloud" :size="22"/></div>
     <div class="eyebrow">PRIVATE WORKSPACE</div>
     <h1>欢迎回来</h1>
