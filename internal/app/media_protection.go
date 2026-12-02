@@ -26,7 +26,11 @@ func (a *App) publicVideoURL(assetID string) string {
 }
 
 func (a *App) publicVideoSignature(assetID string, expires int64) string {
-	mac := hmac.New(sha256.New, a.cfg.EncryptionKey)
+	// Derive a purpose-specific signing key instead of reusing the AES key
+	// directly for message authentication.
+	deriver := hmac.New(sha256.New, a.cfg.EncryptionKey)
+	_, _ = deriver.Write([]byte("media-hub:public-video-signing-key:v1"))
+	mac := hmac.New(sha256.New, deriver.Sum(nil))
 	_, _ = fmt.Fprintf(mac, "media-hub:public-video:v1\n%s\n%d", assetID, expires)
 	return hex.EncodeToString(mac.Sum(nil))
 }
