@@ -1,2 +1,2 @@
-request: 2026-12-02-media-protection-anti-scraping
-source: feat/media-protection-anti-scrape
+request: 2026-12-02-mediahub-clean-image-preview
+source: PR #20 squash 900f94764290816abcf3a6fe7cbcb676bf9dc9d6
