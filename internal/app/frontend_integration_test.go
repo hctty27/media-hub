@@ -104,8 +104,29 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	if w.Code!=404 {t.Fatal("unpublished resource API is accessible")}
 	w=frontendRequest(h,"GET",thumbURL,"",nil)
 	if w.Code!=404 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("unpublished thumbnail must not be cached")}
+	previewPath := "/api/admin/resources/"+id
+	w=frontendRequest(h,"GET",previewPath,"",nil)
+	if w.Code!=401 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("private preview must require authentication and must not be cached")}
+	w=frontendRequest(h,"GET",previewPath,"",cookie)
+	if w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("private preview must not be cached")}
+	var preview ResourceDetail
+	responseJSON(t,w,&preview)
+	if preview.ID!=id || preview.Published || preview.Title!="Updated" || len(preview.Assets)!=1 {t.Fatalf("private preview mismatch: %+v",preview)}
+	adminMedia := "/api/admin/assets/"+preview.Assets[0].ID+"/content"
+	if preview.Assets[0].ContentURL!=adminMedia || preview.Assets[0].ThumbnailURL!=adminMedia+"?thumbnail=1" || preview.CoverURL!=adminMedia+"?thumbnail=1" {t.Fatal("private preview returned incorrect media URLs")}
+	if preview.Views!=detail.Views {t.Fatal("private preview incremented public views")}
+	w=frontendRequest(h,"GET",adminMedia,"",nil)
+	if w.Code!=401 {t.Fatal("private media is accessible without admin authentication")}
+	w=frontendRequest(h,"GET",adminMedia,"",cookie)
+	if w.Code!=http.StatusServiceUnavailable {t.Fatalf("admin preview should pass publication check and reach storage lookup: %d",w.Code)}
+	w=frontendRequest(h,"GET","/api/admin/resources/"+randomUUID(),"",cookie)
+	if w.Code!=404 {t.Fatal("missing resource preview should return 404")}
 	w=frontendRequest(h,"POST","/api/admin/logout","{}",cookie)
 	if w.Code!=200 {t.Fatal("logout failed")}
 	w=frontendRequest(h,"GET","/api/admin/me","",cookie)
 	if w.Code!=401 {t.Fatal("logged-out session remains valid")}
+	for _, endpoint := range []string{previewPath, adminMedia, adminMedia+"?thumbnail=1"} {
+		w=frontendRequest(h,"GET",endpoint,"",cookie)
+		if w.Code!=401 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatalf("logged-out private preview remains accessible: %s",endpoint)}
+	}
 }

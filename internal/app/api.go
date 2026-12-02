@@ -264,6 +264,59 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit":limit, "offset":offset})
 }
 
+// adminResourceDetail returns a saved resource snapshot regardless of publication
+// status. It never increments public views or generates public media URLs.
+func (a *App) adminResourceDetail(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var card ResourceCard
+	var coverID *string
+	err := a.db.QueryRow(r.Context(), `
+		SELECT `+resourceSelectColumns+`, r.published
+		FROM resources r `+resourceStatsJoin+`
+		WHERE r.id=$1::uuid
+	`, r.PathValue("id")).Scan(
+		&card.ID, &card.Slug, &card.Title, &card.Description, &card.Category,
+		&card.Featured, &card.Views, &card.CreatedAt, &coverID,
+		&card.AssetCount, &card.ImageCount, &card.VideoCount, &card.Published,
+	)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "resource not found")
+		return
+	}
+	if coverID != nil && *coverID != "" {
+		card.CoverURL = "/api/admin/assets/" + *coverID + "/content?thumbnail=1"
+	}
+	rows, err := a.db.Query(r.Context(), `
+		SELECT id::text, name, mime_type, size_bytes, COALESCE(width,0),
+		       COALESCE(height,0), COALESCE(duration_ms,0)
+		FROM assets WHERE resource_id=$1::uuid ORDER BY sort_order, created_at, id
+	`, card.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load resource files")
+		return
+	}
+	defer rows.Close()
+	assets := make([]AssetDTO, 0)
+	for rows.Next() {
+		var item AssetDTO
+		if err := rows.Scan(&item.ID, &item.Name, &item.MimeType, &item.SizeBytes,
+			&item.Width, &item.Height, &item.DurationMS); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read resource files")
+			return
+		}
+		if strings.HasPrefix(item.MimeType, "image/") || strings.HasPrefix(item.MimeType, "video/") {
+			item.ContentURL = "/api/admin/assets/" + item.ID + "/content"
+			item.ThumbnailURL = item.ContentURL + "?thumbnail=1"
+		}
+		assets = append(assets, item)
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read resource files")
+		return
+	}
+	writeJSON(w, http.StatusOK, ResourceDetail{ResourceCard: card, Assets: assets, Tags: []string{card.Category}})
+}
+
 func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Title       string `json:"title"`

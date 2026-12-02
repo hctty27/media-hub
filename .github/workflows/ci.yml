@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pin the runner OS to the supported Playwright browser dependency baseline.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18-alpine
@@ -38,6 +39,14 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+      - name: Install browser test tools (CI only)
+        working-directory: frontend
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Test admin browser interactions
+        working-directory: frontend
+        run: node --test tests/admin-browser.test.mjs
       - name: Prepare embedded frontend
         run: mkdir -p internal/app/web/dist && cp -a frontend/dist/. internal/app/web/dist/
       - uses: actions/setup-go@v7
