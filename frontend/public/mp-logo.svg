@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="112" viewBox="0 0 420 112" role="img" aria-labelledby="title desc">
+  <title id="title">MP 18+ Adult Media</title>
+  <desc id="desc">MP adult media brand mark with an abstract profile, play symbol and eighteen plus label.</desc>
+  <g transform="translate(4 2)">
+    <path d="M8 94V30h15l23 28 23-28h15v64H66V58L46 81 27 58v36Z" fill="#F2E5D7"/>
+    <path d="M85 94V30h28c19 0 29 10 29 25s-10 25-29 25h-10v14Z" fill="#F2E5D7"/>
+    <path d="M103 43h10c7 0 10 4 10 12s-3 12-10 12h-10Z" fill="#12090D"/>
+    <path d="M107 48v14l12-7Z" fill="#C12A45"/>
+    <path d="M58 11c13-8 26-1 26 12 0 7 5 11 10 14 3 2 1 5-3 7l-1 8c-1 8-7 12-15 13l-1 9" fill="none" stroke="#F2E5D7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M58 12C45 17 47 31 42 42 38 53 30 61 22 68M64 15c-8 10-6 22-13 33" fill="none" stroke="#C12A45" stroke-width="5" stroke-linecap="round"/>
+    <path d="M74 74c12 2 21 9 27 20" fill="none" stroke="#F2E5D7" stroke-width="4" stroke-linecap="round"/>
+    <path d="M7 101c34 13 82 10 124-8" fill="none" stroke="#C12A45" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text x="164" y="68" fill="#F2E5D7" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="900" letter-spacing="-3">MP</text>
+  <rect x="286" y="22" width="68" height="41" rx="9" fill="#A31D38"/>
+  <text x="320" y="51" fill="#FFF4E8" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="800" text-anchor="middle">18+</text>
+  <text x="168" y="96" fill="#CFAE9B" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" letter-spacing="5.2">ADULT MEDIA</text>
+</svg>
