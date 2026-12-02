@@ -19,7 +19,7 @@ function search() {
     <div class="public-header__inner">
       <RouterLink class="public-brand" to="/" aria-label="FRAME 首页">
         <span class="public-brand-mark">F</span>
-        <span class="public-brand-copy"><strong>FRAME</strong><small>PRIVATE MEDIA ARCHIVE</small></span>
+        <span class="public-brand-copy"><strong>FRAME</strong></span>
       </RouterLink>
       <nav class="public-nav" aria-label="主导航">
         <RouterLink to="/" exact-active-class="is-active">发现</RouterLink>
@@ -28,7 +28,7 @@ function search() {
       <form class="public-header-search" role="search" @submit.prevent="search">
         <span aria-hidden="true">⌕</span>
         <input v-model="query" type="search" placeholder="搜索内容、分类…" aria-label="搜索内容">
-        <kbd>↵</kbd>
+        <button class="public-header-search-submit" type="submit" aria-label="提交搜索">搜索</button>
       </form>
       <div class="public-header__actions">
         <span class="public-age-pill">18+</span>
