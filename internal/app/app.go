@@ -35,6 +35,8 @@ type App struct {
 	perf          performanceStats
 	thumbs        thumbnailCache
 	thumbnailSlots chan struct{}
+	mediaRateMu    sync.Mutex
+	mediaRate      map[string]mediaRateLimitWindow
 	loginMu       sync.Mutex
 	loginAttempts map[string][]time.Time
 }
@@ -64,6 +66,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		mux:            http.NewServeMux(),
 		loginAttempts:  make(map[string][]time.Time),
 		thumbnailSlots: make(chan struct{}, 4),
+		mediaRate:      make(map[string]mediaRateLimitWindow),
 	}
 	a.routes()
 	return a, nil

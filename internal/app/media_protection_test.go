@@ -2,9 +2,6 @@ package app
 
 import (
 	"bytes"
-	"image"
-	"image/color"
-	"image/png"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
@@ -13,19 +10,30 @@ import (
 	"time"
 )
 
-func TestPublicVideoURLRequiresValidSignature(t *testing.T) {
+func TestPublicMediaURLsRequireTypeBoundSignatures(t *testing.T) {
 	app := &App{cfg: Config{EncryptionKey: bytes.Repeat([]byte{0x42}, 32)}}
-	mediaURL := app.publicVideoURL("asset-123")
-	req := httptest.NewRequest("GET", mediaURL, nil)
-	req.SetPathValue("id", "asset-123")
-	if !app.validPublicVideoToken(req, "asset-123") {
+	videoURL := app.publicVideoURL("asset-123")
+	imageURL := app.publicImageURL("asset-123")
+
+	videoRequest := httptest.NewRequest("GET", videoURL, nil)
+	if !app.validPublicVideoToken(videoRequest, "asset-123") {
 		t.Fatal("generated video URL was rejected")
 	}
-	if app.validPublicVideoToken(req, "another-asset") {
-		t.Fatal("video token was accepted for another asset")
+	if app.validPublicImageToken(videoRequest, "asset-123") {
+		t.Fatal("video token was accepted for an image")
+	}
+	imageRequest := httptest.NewRequest("GET", imageURL, nil)
+	if !app.validPublicImageToken(imageRequest, "asset-123") {
+		t.Fatal("generated image URL was rejected")
+	}
+	if app.validPublicVideoToken(imageRequest, "asset-123") {
+		t.Fatal("image token was accepted for a video")
+	}
+	if app.validPublicImageToken(imageRequest, "another-asset") {
+		t.Fatal("image token was accepted for another asset")
 	}
 
-	parsed, err := url.Parse(mediaURL)
+	parsed, err := url.Parse(videoURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,10 +48,10 @@ func TestPublicVideoURLRequiresValidSignature(t *testing.T) {
 	expired := time.Now().Add(-time.Minute).Unix()
 	expiredURL := "/api/public/assets/asset-123/content?expires=" +
 		strconv.FormatInt(expired, 10) +
-		"&sig=" + app.publicVideoSignature("asset-123", expired)
+		"&sig=" + app.publicImageSignature("asset-123", expired)
 	expiredRequest := httptest.NewRequest("GET", expiredURL, nil)
-	if app.validPublicVideoToken(expiredRequest, "asset-123") {
-		t.Fatal("expired token was accepted")
+	if app.validPublicImageToken(expiredRequest, "asset-123") {
+		t.Fatal("expired image token was accepted")
 	}
 
 	query = parsed.Query()
@@ -57,38 +65,25 @@ func TestPublicVideoURLRequiresValidSignature(t *testing.T) {
 	}
 }
 
-func TestWatermarkThumbnailAddsVisibleMark(t *testing.T) {
-	source := image.NewRGBA(image.Rect(0, 0, 320, 180))
-	for y := 0; y < 180; y++ {
-		for x := 0; x < 320; x++ {
-			source.SetRGBA(x, y, color.RGBA{R: 30, G: 30, B: 30, A: 255})
+func TestPublicMediaRateLimit(t *testing.T) {
+	app := &App{}
+	request := httptest.NewRequest("GET", "/api/public/assets/asset/content", nil)
+	request.RemoteAddr = "192.0.2.10:12345"
+	for i := 0; i < publicMediaRateLimit; i++ {
+		if !app.allowPublicMedia(request) {
+			t.Fatalf("request %d was unexpectedly rejected", i+1)
 		}
 	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, source); err != nil {
-		t.Fatal(err)
+	if app.allowPublicMedia(request) {
+		t.Fatal("request above the per-minute limit was accepted")
 	}
-	watermarked, contentType, err := watermarkThumbnail(encoded.Bytes(), "12345678-1234-1234-1234-123456789012")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if contentType != "image/jpeg" {
-		t.Fatalf("unexpected content type: %s", contentType)
-	}
-	result, _, err := image.Decode(bytes.NewReader(watermarked))
-	if err != nil {
-		t.Fatal(err)
-	}
-	maxBrightness := uint8(0)
-	for y := 60; y < 80; y++ {
-		for x := 16; x < 120; x++ {
-			pixel := color.RGBAModel.Convert(result.At(x, y)).(color.RGBA)
-			if pixel.R > maxBrightness {
-				maxBrightness = pixel.R
-			}
-		}
-	}
-	if maxBrightness < 80 {
-		t.Fatalf("expected a visible watermark in the preview, maximum brightness was %d", maxBrightness)
+}
+
+func TestClientIPUsesCloudflareVisitorAddress(t *testing.T) {
+	request := httptest.NewRequest("GET", "/", nil)
+	request.RemoteAddr = "127.0.0.1:12345"
+	request.Header.Set("CF-Connecting-IP", "203.0.113.7")
+	if got := clientIP(request); got != "203.0.113.7" {
+		t.Fatalf("clientIP() = %q, want Cloudflare visitor IP", got)
 	}
 }

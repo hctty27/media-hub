@@ -176,9 +176,6 @@ func (a *App) serveThumbnail(w http.ResponseWriter,r *http.Request,client *http.
 			r.PathValue("id"), r.PathValue("resource"), id, version).Scan(&published)
 		if err != nil || !published { http.NotFound(w,r); return true }
 	}
-	if !admin {
-		e = a.publicWatermarkedThumbnail(e, r.PathValue("id"))
-	}
 	w.Header().Set("Content-Type",e.contentType)
 	w.Header().Set("Cache-Control",thumbnailCacheControl(admin, edge))
 	etag:=fmt.Sprintf("\"%x\"",sha256.Sum256(e.data))

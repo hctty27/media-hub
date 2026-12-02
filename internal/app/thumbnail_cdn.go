@@ -52,6 +52,11 @@ func (a *App) publicThumbnail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if !a.allowPublicMedia(r) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "too many media requests", http.StatusTooManyRequests)
+		return
+	}
 	var driveID, version, hint string
 	err := a.db.QueryRow(r.Context(), `SELECT a.drive_file_id, COALESCE(a.modified_time::text,''), COALESCE(a.thumbnail_link,'')
 		FROM assets a JOIN resources res ON res.id=a.resource_id

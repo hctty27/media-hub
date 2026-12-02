@@ -126,6 +126,11 @@ func (a *App) clearLoginAttempts(r *http.Request) {
 }
 
 func clientIP(r *http.Request) string {
+	// Cloudflare sets this header at the edge. The origin should only accept
+	// inbound traffic from Cloudflare so clients cannot spoof this value.
+	if forwarded := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); net.ParseIP(forwarded) != nil {
+		return forwarded
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
 		return host

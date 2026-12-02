@@ -35,9 +35,16 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources/"+slug,"",nil),&detail)
 	if detail.ID!=id || len(detail.Assets)!=1 || detail.ImageCount!=1 {t.Fatalf("detail mismatch: %+v",detail)}
 	thumbURL := publicThumbnailURL(id,detail.Assets[0].ID)
-	if detail.CoverURL!=thumbURL || detail.Assets[0].ThumbnailURL!=thumbURL || detail.Assets[0].ContentURL!=thumbURL {t.Fatal("public image content must use the isolated thumbnail route")}
-	w=frontendRequest(h,"GET","/api/public/assets/"+detail.Assets[0].ID+"/content","",nil)
+	if detail.CoverURL!=thumbURL || detail.Assets[0].ThumbnailURL!=thumbURL {t.Fatal("public list and gallery previews must use the thumbnail route")}
+	contentURL, err := url.Parse(detail.Assets[0].ContentURL)
+	if err != nil || contentURL.Path != "/api/public/assets/"+detail.Assets[0].ID+"/content" ||
+		contentURL.Query().Get("expires") == "" || contentURL.Query().Get("sig") == "" {
+		t.Fatal("public image detail must provide a signed high-resolution proxy URL")
+	}
+	w=frontendRequest(h,"GET",contentURL.Path,"",nil)
 	if w.Code!=http.StatusForbidden {t.Fatal("public original image endpoint must reject unsigned access")}
+	w=frontendRequest(h,"GET",detail.Assets[0].ContentURL,"",nil)
+	if w.Code!=http.StatusServiceUnavailable {t.Fatalf("signed image proxy should pass authorization before storage lookup, got %d",w.Code)}
 	w=frontendRequest(h,"GET",thumbURL+"?unexpected=1","",nil)
 	if w.Code!=404 || w.Header().Get("Cache-Control")!="private, no-store" {t.Fatal("noncanonical thumbnail request must not be cached")}
 	var list struct{Items []ResourceCard;Total int}
