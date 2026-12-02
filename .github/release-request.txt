@@ -1,2 +1,2 @@
-request: 2026-12-02-public-v2
-source: 3c99e2c5b2338da2d4d99f04cdf88f72e14fc9cb
+request: 2026-12-02-admin-responsive-public-catalog
+source: d893d99fffbcacc28954577b3e21a2b3196d3294
