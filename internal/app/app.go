@@ -94,6 +94,7 @@ func (a *App) routes() {
 	a.mux.Handle("POST /api/admin/logout", a.requireAdmin(http.HandlerFunc(a.adminLogout)))
 	a.mux.Handle("GET /api/admin/me", a.requireAdmin(http.HandlerFunc(a.adminMe)))
 	a.mux.Handle("GET /api/admin/resources", a.requireAdmin(http.HandlerFunc(a.adminResources)))
+	a.mux.Handle("GET /api/admin/resources/{id}", a.requireAdmin(http.HandlerFunc(a.adminResourceDetail)))
 	a.mux.Handle("PATCH /api/admin/resources/{id}", a.requireAdmin(http.HandlerFunc(a.adminUpdateResource)))
 	a.mux.Handle("GET /api/admin/categories", a.requireAdmin(http.HandlerFunc(a.adminCategories)))
 	a.mux.Handle("PATCH /api/admin/categories/{name}", a.requireAdmin(http.HandlerFunc(a.adminRenameCategory)))

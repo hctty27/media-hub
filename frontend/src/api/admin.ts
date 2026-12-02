@@ -1,5 +1,5 @@
 import { apiRequest } from "./client";
-import type { ResourcePage } from "../types/resource";
+import type { ResourceDetail, ResourcePage } from "../types/resource";
 import type { DriveStatus, Performance, ResourceUpdate, SyncStatus } from "../types/admin";
 const base = "/api/admin";
 const post = <T>(path: string, payload: unknown, signal?: AbortSignal) =>
@@ -15,6 +15,8 @@ export const getSync = (signal?: AbortSignal) => apiRequest<SyncStatus>(base+"/s
 export const getPerformance = (signal?: AbortSignal) => apiRequest<Performance>(base+"/performance",{signal});
 export const getAdminResources = (q:string,offset:number,signal?:AbortSignal,filters:Record<string,string>={}) =>
   apiRequest<ResourcePage>(base+"/resources?"+new URLSearchParams({q,offset:String(offset),limit:"30",...filters}),{signal});
+export const getAdminResource = (id:string,signal?:AbortSignal) =>
+  apiRequest<ResourceDetail>(base+"/resources/"+encodeURIComponent(id),{signal,cache:"no-store"});
 export const updateResource = (id:string,update:ResourceUpdate,signal?:AbortSignal) =>
   apiRequest<{updated:boolean;warning?:string}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});
 
