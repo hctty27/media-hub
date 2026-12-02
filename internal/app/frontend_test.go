@@ -52,7 +52,16 @@ func TestFrontendRoutes(t *testing.T) {
 	w = frontendRequest(h, "HEAD", "/", "", nil)
 	if w.Code != 200 || w.Body.Len() != 0 { t.Fatal("HEAD HTML invalid") }
 	w = frontendRequest(h, "GET", "/robots.txt", "", nil)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Disallow: /admin") { t.Fatal("robots policy invalid") }
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Disallow: /\\n") || strings.Contains(w.Body.String(), "Allow: /") {
+		t.Fatal("robots policy must disallow all crawlers")
+	}
+	if w.Header().Get("X-Robots-Tag") != "noindex, nofollow, noarchive, nosnippet, noimageindex" {
+		t.Fatal("robots response indexing policy invalid")
+	}
+	w = frontendRequest(h, "GET", "/sitemap.xml", "", nil)
+	if w.Code != http.StatusGone || w.Header().Get("X-Robots-Tag") == "" {
+		t.Fatal("sitemap discovery must be disabled")
+	}
 }
 
 func TestEmbeddedViteAssets(t *testing.T) {
