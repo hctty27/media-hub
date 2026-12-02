@@ -1,2 +1,2 @@
-request: 2026-12-02-detail-gallery-masonry-fix
-source: 6c58af8492fe6d34812a50e15ba678f3b9e72eb8
+request: 2026-12-02-media-protection-anti-scraping
+source: feat/media-protection-anti-scrape

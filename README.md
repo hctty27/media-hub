@@ -13,7 +13,9 @@
 - Google Drive OAuth 只读授权，Refresh Token 使用 AES-256-GCM 加密后保存到 PostgreSQL。
 - 指定一个 Drive 根文件夹：根目录的每个子文件夹形成一条资源，子文件夹内的图片和视频归入同一资源；根目录下的单个媒体文件各自成为一条资源。
 - 同步不会自动公开资源。管理员需要逐条编辑标题、描述、分类，并勾选“发布到公开网站”。
-- 图片原图代理、视频 Range 请求代理、公开资源详情 SEO 标题、robots.txt 和 sitemap.xml。
+- 公开图片使用带水印的预览图，原图仅管理员可访问；公开视频使用短时效 HMAC 签名的 Range 代理 URL，不暴露 Google Drive 文件 ID。
+- robots.txt 禁止所有爬虫，停用 sitemap，并通过 X-Robots-Tag 声明不索引。
+- Cloudflare WAF 按 `media.hcsi.cc` Host 限定：拦截已知 AI 爬虫 User-Agent，对常见自动化客户端发起 Managed Challenge。
 - Docker Compose、健康检查、CI 和显式触发的 GHCR Release 工作流。
 
 ## 前端开发
@@ -266,7 +268,9 @@ docker exec postgres pg_dump -U root -d mediahub -Fc > "backups/mediahub-$(date 
 - 当前是单管理员密码模式，没有访客账号体系、评论或收藏同步。
 - Drive 同步由管理员手动触发；没有定时同步和变更通知。
 - 视频播放由应用服务器代理 Drive 流量，服务器出口带宽、Drive API 配额和 Google 下载限制会影响体验。高访问量时应增加 CDN / R2 缓存层。
-- 当前不转码、不压缩原始媒体。
+- 图片公开预览使用 Google Drive 缩略图并由服务端添加水印、重新编码；它不是原图，原图公开代理会拒绝游客请求。
+- 视频仍通过 Range 代理读取原始媒体。4 小时 HMAC 签名只限制链接有效期，不阻止持有有效链接的访客下载 MP4；要进一步提高下载门槛，需要迁移到 HLS（Cloudflare Stream 签名播放，或自建 FFmpeg + R2）。HLS 仍无法防止录屏或逐片保存。
+- Cloudflare 防护规则限定 `media.hcsi.cc`。不要在 `hcsi.cc` Zone 开启全站 Bot Fight Mode / AI Crawl Control，否则会影响 `tgb`、`stock`、`cpa`、`cuk` 等同 Zone 子域名。详见 [媒体保护说明](docs/MEDIA_PROTECTION.md)。
 
 ## 性能优化
 

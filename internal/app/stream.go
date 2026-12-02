@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strings"
 )
 
 func (a *App) publicAssetContent(w http.ResponseWriter, r *http.Request) {
@@ -20,6 +21,10 @@ func (a *App) adminAssetContent(w http.ResponseWriter, r *http.Request) {
 func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	assetID := r.PathValue("id")
+	if !admin && !a.validPublicVideoToken(r, assetID) {
+		http.Error(w, "media token missing or expired", http.StatusForbidden)
+		return
+	}
 	var driveFileID, mimeType, thumbnailLink, name, version string
 	query := `
 		SELECT a.drive_file_id, a.mime_type, COALESCE(a.thumbnail_link,''), a.name, COALESCE(a.modified_time::text,'')
@@ -31,6 +36,12 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 	}
 	err := a.db.QueryRow(r.Context(), query, assetID).Scan(&driveFileID, &mimeType, &thumbnailLink, &name, &version)
 	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !admin && !strings.HasPrefix(mimeType, "video/") {
+		// Public image originals are never served; only processed thumbnails
+		// are available through the public thumbnail endpoint.
 		http.NotFound(w, r)
 		return
 	}
@@ -101,6 +112,7 @@ func (a *App) streamAsset(w http.ResponseWriter, r *http.Request, admin bool) {
 		w.Header().Set("Cache-Control", "private, no-store")
 	} else {
 		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("Content-Disposition", "inline")
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if resp.StatusCode == http.StatusPartialContent {
