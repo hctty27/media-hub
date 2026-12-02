@@ -131,14 +131,11 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) baseURL(r *http.Request) string {
-	if a.cfg.PublicBaseURL != "" {
-		return a.cfg.PublicBaseURL
+	origin, err := publicOrigin(r)
+	if err != nil {
+		return ""
 	}
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
+	return origin
 }
 
 func (a *App) securityHeaders(next http.Handler) http.Handler {
