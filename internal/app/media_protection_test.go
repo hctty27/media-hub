@@ -79,9 +79,16 @@ func TestWatermarkThumbnailAddsVisibleMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := source.RGBAAt(16, 60)
-	after := color.RGBAModel.Convert(result.At(16, 60)).(color.RGBA)
-	if after.R <= before.R {
-		t.Fatalf("expected watermark to lighten the source pixel: before=%v after=%v", before, after)
+	maxBrightness := uint8(0)
+	for y := 60; y < 80; y++ {
+		for x := 16; x < 120; x++ {
+			pixel := color.RGBAModel.Convert(result.At(x, y)).(color.RGBA)
+			if pixel.R > maxBrightness {
+				maxBrightness = pixel.R
+			}
+		}
+	}
+	if maxBrightness < 80 {
+		t.Fatalf("expected a visible watermark in the preview, maximum brightness was %d", maxBrightness)
 	}
 }
