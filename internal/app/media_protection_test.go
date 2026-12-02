@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func TestPublicVideoURLRequiresValidSignature(t *testing.T) {
 
 	expired := time.Now().Add(-time.Minute).Unix()
 	expiredURL := "/api/public/assets/asset-123/content?expires=" +
-		url.QueryEscape(strings.TrimSpace(time.Unix(expired, 0).Format("1136239445"))) +
+		strconv.FormatInt(expired, 10) +
 		"&sig=" + app.publicVideoSignature("asset-123", expired)
 	expiredRequest := httptest.NewRequest("GET", expiredURL, nil)
 	if app.validPublicVideoToken(expiredRequest, "asset-123") {
