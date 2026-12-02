@@ -10,6 +10,7 @@ watch(() => route.fullPath, () => {
   mobileSearchOpen.value = false;
 }, { immediate: true });
 function search() {
+  mobileSearchOpen.value = false;
   void router.push({ name: "search", query: query.value.trim() ? { q: query.value.trim() } : {} });
 }
 </script>
