@@ -114,8 +114,8 @@ func (a *App) validPublicMediaToken(r *http.Request, assetID, kind string) bool 
 	return hmac.Equal(supplied, expected)
 }
 
-// allowPublicMedia applies a per-client sliding-window guard to signed media
-// streams. Behind Cloudflare, CF-Connecting-IP identifies the visitor.
+// allowPublicMedia applies a per-client fixed-window guard to public media requests.
+// Behind Cloudflare, CF-Connecting-IP identifies the visitor.
 func (a *App) allowPublicMedia(r *http.Request) bool {
 	ip := clientIP(r)
 	now := time.Now()
@@ -126,6 +126,16 @@ func (a *App) allowPublicMedia(r *http.Request) bool {
 		a.mediaRate = make(map[string]mediaRateLimitWindow)
 	}
 	window, ok := a.mediaRate[ip]
+	if !ok && len(a.mediaRate) >= 8192 {
+		for key, entry := range a.mediaRate {
+			if now.Sub(entry.startedAt) >= publicMediaRateWindow || now.Before(entry.startedAt) {
+				delete(a.mediaRate, key)
+			}
+		}
+		if len(a.mediaRate) >= 8192 {
+			return false
+		}
+	}
 	if !ok || now.Sub(window.startedAt) >= publicMediaRateWindow || now.Before(window.startedAt) {
 		window = mediaRateLimitWindow{startedAt: now}
 	}
