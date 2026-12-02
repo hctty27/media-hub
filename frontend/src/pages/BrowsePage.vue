@@ -9,17 +9,14 @@ import Pagination from "../components/Pagination.vue";
 import RequestState from "../components/RequestState.vue";
 const route=useRoute();
 const router=useRouter();
-const search=computed(()=>route.name==="search");
-const videos=computed(()=>route.name==="videos");
 const q=computed(()=>typeof route.query.q==="string"?route.query.q:"");
 const category=computed(()=>typeof route.query.category==="string"?route.query.category:"");
 const sort=computed<ResourceSort>(()=>{const value=route.query.sort;return value==="popular"||value==="oldest"||value==="title"?value:"new"});
 const offset=computed(()=>{const value=Number(route.query.offset??0);return Number.isInteger(value)&&value>=0&&value<=100000?value:0});
-const heading=computed(()=>search.value?"搜索结果":videos.value?"视频资源":"图片画廊");
-const eyebrow=computed(()=>search.value?"SEARCH THE ARCHIVE":videos.value?"WATCH & DISCOVER":"THE PHOTO COLLECTION");
+const heading=computed(()=>q.value?"搜索结果":"全部资源");
 const {data,loading,error,reload}=useRequest(async signal=>{
   const [resources,categories]=await Promise.all([
-    getResources({q:q.value,category:category.value,sort:sort.value,offset:offset.value,kind:search.value?undefined:videos.value?"video":"image"},signal),
+    getResources({q:q.value,category:category.value,sort:sort.value,offset:offset.value},signal),
     getCategories(signal).catch(()=>[]),
   ]);
   return {resources,categories};
@@ -37,7 +34,7 @@ function clearFilters(){void router.push({path:route.path,query:q.value?{q:q.val
 <template>
   <main class="public-container public-browse">
     <header class="public-page-heading">
-      <div><p class="public-eyebrow">{{eyebrow}}</p><h1>{{heading}}<span v-if="videos">.</span></h1><p class="public-page-heading__description">{{search?(q?'搜索关键词：'+q:'输入关键词，发现档案中的内容。'):videos?'按分类浏览视频合集，找到下一段值得观看的内容。':'以更舒服的方式浏览图片与视觉合集。'}}</p></div>
+      <div><p class="public-eyebrow">MEDIA ARCHIVE</p><h1>{{heading}}</h1><p class="public-page-heading__description">{{q?'搜索关键词：'+q:'按分类浏览资源，或输入关键词搜索。'}}</p></div>
       <div class="public-page-heading__aside"><span>FRAME ARCHIVE</span><strong>18<span>+</span></strong></div>
     </header>
     <RequestState :loading="loading" :error="error" @retry="reload">
