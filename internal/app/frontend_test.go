@@ -83,7 +83,7 @@ func TestEmbeddedViteAssets(t *testing.T) {
 		cached := httptest.NewRecorder();h.ServeHTTP(cached,r)
 		if cached.Code != http.StatusNotModified { t.Fatalf("ETag validation failed: %d",cached.Code) }
 	}
-	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/mp-symbol.webp", "/18-plus.svg"} {
+	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/mp-symbol.webp", "/mp-symbol-transparent.webp", "/18-plus.svg"} {
 		w := frontendRequest(h, "GET", asset, "", nil)
 		wantType := "image/svg+xml"
 		if strings.HasSuffix(asset, ".webp") {
@@ -91,6 +91,13 @@ func TestEmbeddedViteAssets(t *testing.T) {
 		}
 		if w.Code != 200 || w.Body.Len() == 0 || !strings.Contains(w.Header().Get("Content-Type"), wantType) {
 			t.Fatalf("brand asset unavailable: %s (%d)", asset, w.Code)
+		}
+		if strings.HasSuffix(asset, ".webp") {
+			// The approved brand images must contain an extended WebP alpha channel.
+			b := w.Body.Bytes()
+			if len(b) < 30 || string(b[:4]) != "RIFF" || string(b[8:16]) != "WEBPVP8X" || b[20]&0x10 == 0 {
+				t.Fatalf("brand asset has no WebP alpha flag: %s", asset)
+			}
 		}
 		if !strings.Contains(w.Header().Get("Cache-Control"), "max-age=300") {
 			t.Fatalf("brand asset cache policy incorrect: %s: %s", asset, w.Header().Get("Cache-Control"))

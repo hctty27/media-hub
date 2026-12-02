@@ -116,6 +116,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /mp-logo.webp", a.frontendAsset)
 	a.mux.HandleFunc("GET /mp-icon.webp", a.frontendAsset)
 	a.mux.HandleFunc("GET /mp-symbol.webp", a.frontendAsset)
+	a.mux.HandleFunc("GET /mp-symbol-transparent.webp", a.frontendAsset)
 	a.mux.HandleFunc("GET /18-plus.svg", a.frontendAsset)
 	a.mux.HandleFunc("GET /assets/{file...}", a.frontendAsset)
 	a.mux.HandleFunc("GET /admin", a.spa)
