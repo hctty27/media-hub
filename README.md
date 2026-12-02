@@ -124,7 +124,7 @@ COOKIE_SECURE=true
 SESSION_DAYS=30
 ```
 
-公开域名由 Go 服务从 Cloudflare 回源请求的 Host、X-Forwarded-Proto、CF-Connecting-IP 和 CF-Ray 自动识别，无需配置 PUBLIC_BASE_URL 或 GOOGLE_REDIRECT_URL。生产环境必须通过 Cloudflare Tunnel 访问，并保持 HTTPS。Google OAuth 回调地址会自动生成为当前域名下的 `/api/admin/drive/callback`。
+OAuth 公开域名由 Go 服务从 Cloudflare 回源请求的 Host、X-Forwarded-Proto、CF-Connecting-IP 和 CF-Ray 自动识别，无需配置 PUBLIC_BASE_URL 或 GOOGLE_REDIRECT_URL。生产环境必须通过 Cloudflare Tunnel 访问，并保持 HTTPS。Google OAuth 回调地址会自动生成为当前域名下的 `/api/admin/drive/callback`。为保证撤销公开时缓存清理一致，公开缩略图共享缓存仅启用在规范域名 `mp.hcsi.cc`，其他子域名不进入共享缓存。
 
 Google OAuth 的 Client ID 和 Client Secret 可先留空，网站基础部署成功后再配置。
 
