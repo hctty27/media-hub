@@ -42,8 +42,7 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources?kind=image&q="+url.QueryEscape("测试 <资源>"),"",nil),&list)
 	if list.Total<1 {t.Fatal("resource search returned no results")}
 	w=frontendRequest(h,"GET","/sitemap.xml","",nil)
-	if w.Code!=200 || !strings.Contains(w.Body.String(),slug) { t.Fatal("resource missing from sitemap") }
-	if strings.Contains(w.Body.String(),"/videos</loc>") || strings.Contains(w.Body.String(),"/photos</loc>") { t.Fatal("legacy catalog paths must not appear in sitemap") }
+	if w.Code!=http.StatusGone || strings.Contains(w.Body.String(),slug) { t.Fatal("sitemap must be disabled for the non-indexed public site") }
 	w=frontendRequest(h,"POST","/api/admin/login",`{"password":"mediahub-integration-password"}`,nil)
 	if w.Code!=200 {t.Fatalf("login: %d %s",w.Code,w.Body.String())}
 	var cookie *http.Cookie
