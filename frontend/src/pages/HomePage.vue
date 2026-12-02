@@ -1,67 +1,68 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { getCategories, getResources } from "../api/public";
 import { useRequest } from "../composables/useRequest";
 import ResourceGrid from "../components/ResourceGrid.vue";
 import SectionHeading from "../components/SectionHeading.vue";
 import RequestState from "../components/RequestState.vue";
-const {data,loading,error,reload}=useRequest(async signal=>{
-  const [latest,popular,categories]=await Promise.all([
-    getResources({sort:"new",limit:24},signal),
-    getResources({sort:"popular",limit:8},signal),
-    getCategories(signal).catch(()=>[]),
-  ]);
-  return {latest,popular,categories};
-});
-const items=computed(()=>data.value?.latest.items??[]);
+
+const {data:latest,loading,error,reload}=useRequest(signal=>getResources({sort:"new",limit:24},signal));
+const {data:categories,loading:categoryLoading,error:categoryError,reload:reloadCategories}=useRequest(getCategories);
+const {data:popularPage,loading:popularLoading,error:popularError,reload:reloadPopular}=useRequest(signal=>getResources({sort:"popular",limit:8},signal));
+const items=computed(()=>latest.value?.items??[]);
 const featured=computed(()=>items.value.filter(item=>item.featured));
 const hero=computed(()=>featured.value[0]??items.value[0]);
-const popular=computed(()=>data.value?.popular.items??[]);
+const heroFailed=ref(false);
+watch(()=>hero.value?.cover_url,()=>{heroFailed.value=false});
+const popular=computed(()=>popularPage.value?.items??[]);
+const failedCategories=ref(new Set<string>());
 function categoryCover(category:string){return items.value.find(item=>item.category===category&&item.cover_url)?.cover_url}
-onMounted(reload);
+watch(items,()=>{failedCategories.value=new Set()});
+function loadHome(){
+  void reload();
+  void reloadCategories();
+  void reloadPopular();
+}
+loadHome();
 </script>
 <template>
   <main class="public-container public-home">
-    <RequestState :loading="loading" :error="error" @retry="reload">
-      <template v-if="data">
-        <section class="public-hero" :class="{'public-hero--empty':!hero?.cover_url}">
-          <img v-if="hero?.cover_url" class="public-hero__image" :src="hero.cover_url" :alt="hero.title" fetchpriority="high" decoding="async">
-          <div class="public-hero__veil"></div>
-          <div class="public-hero__content">
-            <div class="public-hero__eyebrow"><span>FRAME / PRIVATE MEDIA ARCHIVE</span><i></i><span>{{featured.length?"EDITOR'S SELECTION":"LATEST COLLECTION"}}</span></div>
-            <h1>值得观看的内容，<br><em>值得被好好收藏。</em></h1>
-            <p>一个为影像与图片而设的私人媒体档案。探索精选合集、最新发布与值得再次打开的内容。</p>
-            <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/search">查看全部资源 <span>↗</span></RouterLink></div>
-            <div class="public-hero__foot"><span>CURATED MEDIA COLLECTION</span><span>18+ ACCESS · NO AUTOPLAY</span></div>
-          </div>
-          <div v-if="hero" class="public-hero__feature"><span>FEATURED COLLECTION</span><strong>{{hero.title}}</strong><small>{{hero.category}} · {{hero.asset_count}} 个文件</small></div>
-          <div class="public-hero__index"><b>01</b><span>/</span><span>DISCOVER</span></div>
-        </section>
-        <section v-if="data.categories.length" class="public-category-section">
-          <SectionHeading title="按分类探索" subtitle="BROWSE BY CATEGORY" link="/search"/>
-          <div class="public-category-grid">
-            <RouterLink v-for="(category,index) in data.categories.slice(0,8)" :key="category" class="public-category-tile" :to="{name:'search',query:{category}}">
-              <img v-if="categoryCover(category)" :src="categoryCover(category)" alt="" loading="lazy" decoding="async">
-              <div class="public-category-tile__shade"></div>
-              <span class="public-category-tile__number">{{String(index+1).padStart(2,"0")}}</span>
-              <strong>{{category}}</strong><span class="public-category-tile__arrow">↗</span>
-            </RouterLink>
-          </div>
-        </section>
-        <section v-if="featured.length" class="public-content-section">
-          <SectionHeading title="编辑精选" subtitle="HANDPICKED FOR YOU" link="/search"/>
-          <ResourceGrid :items="featured.slice(0,8)" variant="wide" empty="管理员精选的内容将在这里展示。"/>
-        </section>
-        <section class="public-content-section">
-          <SectionHeading title="最近更新" subtitle="FRESH FROM THE ARCHIVE" link="/search"/>
-          <ResourceGrid :items="items.slice(0,12)" empty="暂时没有公开内容。管理员发布资源后，会在这里展示。"/>
-        </section>
-        <section v-if="popular.length" class="public-content-section public-content-section--last">
-          <SectionHeading title="大家正在看" subtitle="MOST VIEWED" link="/search"/>
-          <ResourceGrid :items="popular.slice(0,8)" variant="compact"/>
-        </section>
-      </template>
+    <RequestState :loading="loading" :error="error" @retry="reload" skeleton>
+      <section v-if="latest" class="public-hero" :class="{'public-hero--empty':!hero?.cover_url||heroFailed}">
+        <img v-if="hero?.cover_url&&!heroFailed" class="public-hero__image" :src="hero.cover_url" alt="" fetchpriority="high" decoding="async" @error="heroFailed=true">
+        <div class="public-hero__veil"></div>
+        <div class="public-hero__content">
+          <h1>值得观看的内容，<br><em>值得被好好收藏。</em></h1>
+          <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/search">查看全部资源 <span aria-hidden="true">↗</span></RouterLink></div>
+        </div>
+      </section>
     </RequestState>
+    <section v-if="categories?.length" class="public-category-section">
+      <SectionHeading title="按分类探索" link="/search"/>
+      <div class="public-category-grid">
+        <RouterLink v-for="category in categories.slice(0,8)" :key="category" class="public-category-tile" :to="{name:'search',query:{category}}">
+          <img v-if="categoryCover(category)&&!failedCategories.has(category)" :src="categoryCover(category)" alt="" loading="lazy" decoding="async" @error="failedCategories.add(category)">
+          <div class="public-category-tile__shade"></div>
+          <strong>{{category}}</strong><span class="public-category-tile__arrow" aria-hidden="true">↗</span>
+        </RouterLink>
+      </div>
+    </section>
+    <p v-else-if="categoryError" class="public-optional-error">分类暂时无法加载。 <button type="button" @click="reloadCategories">重试</button></p>
+    <div v-else-if="categoryLoading" class="public-category-placeholder" aria-hidden="true"><span v-for="n in 4" :key="n"></span></div>
+    <section v-if="featured.length" class="public-content-section">
+      <SectionHeading title="编辑精选" />
+      <ResourceGrid :items="featured.slice(0,8)" variant="wide" empty="暂时没有精选资源。"/>
+    </section>
+    <section v-if="latest" class="public-content-section">
+      <SectionHeading title="最近更新" link="/search"/>
+      <ResourceGrid :items="items.slice(0,12)" empty="暂时没有公开内容。"/>
+    </section>
+    <section v-if="popular.length" class="public-content-section public-content-section--last">
+      <SectionHeading title="热门资源" link="/search?sort=popular"/>
+      <ResourceGrid :items="popular.slice(0,8)" variant="compact"/>
+    </section>
+    <p v-else-if="popularError" class="public-optional-error">热门资源暂时无法加载。 <button type="button" @click="reloadPopular">重试</button></p>
+    <section v-else-if="popularLoading" class="public-content-section" aria-label="热门资源加载中"><SectionHeading title="热门资源"/><RequestState :loading="true" error="" skeleton/></section>
   </main>
 </template>
