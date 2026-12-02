@@ -39,15 +39,34 @@ const editing=ref<string|null>(null);
 const editorError=ref("");
 const editorMode=ref<"edit"|"preview">("edit");
 const editor=ref<HTMLDialogElement|null>(null);
-const selected=computed(()=>resources.value?.items.find(r=>r.id===editing.value));
+const editorItems=ref<ResourceCard[]>([]);
+const editorDirty=ref(false);
+const editorNeedsRefresh=ref(false);
+const editorIndex=computed(()=>editorItems.value.findIndex(r=>r.id===editing.value));
+const selected=computed(()=>editorItems.value[editorIndex.value]);
+const editorBusy=computed(()=>!!editing.value&&busyIds.value.has(editing.value));
 async function openEditor(item:ResourceCard,mode:"edit"|"preview"="edit"){
+  editorItems.value=[...(resources.value?.items??[item])];
+  if(!editorItems.value.some(r=>r.id===item.id))editorItems.value=[item];
+  editorDirty.value=false;editorNeedsRefresh.value=false;
   editorMode.value=mode;editorError.value="";
   editing.value=item.id;
   await nextTick();
   if(editor.value&&!editor.value.open)editor.value.showModal();
 }
-function closeEditor(){editor.value?.close();editing.value=null}
-watch(tab,()=>closeEditor());
+function canLeaveEditor(){return !editorBusy.value&&(!editorDirty.value||window.confirm("尚有未保存的修改，确定放弃吗？"))}
+function finishEditor(){
+  editing.value=null;editorItems.value=[];editorDirty.value=false;
+  if(editorNeedsRefresh.value){editorNeedsRefresh.value=false;if(ready.value){void loadList();void loadCategories()}}
+}
+function closeEditor(force=false){if(!force&&!canLeaveEditor())return;editor.value?.close();finishEditor()}
+async function moveEditor(step:number,force=false){
+  const target=editorItems.value[editorIndex.value+step];
+  if(!target||(!force&&!canLeaveEditor()))return;
+  editorDirty.value=false;editorError.value="";editorMode.value="preview";editing.value=target.id;
+  await nextTick();if(editor.value)editor.value.scrollTop=0;
+}
+watch(tab,()=>closeEditor(true));
 watch(()=>route.query.category,value=>{if(ready.value&&typeof value==="string"&&tab.value==="resources"){categoryFilter.value=value;search()} });
 
 const session=ref<"checking"|"anonymous"|"authenticated"|"error">("checking");
@@ -70,13 +89,14 @@ const renameBusy=ref(false);
 const chosen=ref(new Set<string>());
 const batchBusy=ref(false);
 const batchCategory=ref("");
+const batchIDs=ref<string[]>([]);
 const batchDialogOpen=ref(false);
 const batchAction=ref<"publish"|"unpublish"|"feature"|"unfeature"|"category">("publish");
 const batchLabel=computed(()=>({publish:"发布",unpublish:"下架",feature:"设为精选",unfeature:"取消精选",category:"修改分类"}[batchAction.value]));
 const allChosen=computed(()=>!!resources.value?.items.length&&resources.value.items.every(r=>chosen.value.has(r.id)));
 function toggle(id:string){if(chosen.value.has(id))chosen.value.delete(id);else chosen.value.add(id)}
 function toggleAll(){if(allChosen.value)chosen.value.clear();else for(const r of resources.value?.items??[])chosen.value.add(r.id)}
-function askBatch(action:typeof batchAction.value){if(!chosen.value.size||batchBusy.value)return;batchAction.value=action;batchCategory.value="";batchDialogOpen.value=true}
+function askBatch(action:typeof batchAction.value){if(!chosen.value.size||batchBusy.value||pageBusy.value)return;batchIDs.value=[...chosen.value];batchAction.value=action;batchCategory.value="";batchDialogOpen.value=true}
 function askRenameCategory(name:string){renameSource.value=name;renameValue.value=name;renameDialogOpen.value=true}
 async function runRenameCategory(){
   const oldName=renameSource.value,newName=renameValue.value.trim();
@@ -98,16 +118,16 @@ async function loadCategories(){
   catch(e){const m=failure(e,signal);if(m)categoriesError.value=m}
 }
 async function runBatch(){
-  if(batchBusy.value||!chosen.value.size)return;
+  if(batchBusy.value||!batchIDs.value.length)return;
   const action=batchAction.value;
   const update=action==="category"?{category:batchCategory.value.trim()}:action==="publish"?{published:true}:action==="unpublish"?{published:false}:action==="feature"?{featured:true}:{featured:false};
   if(action==="category"&&!batchCategory.value.trim())return;
   batchBusy.value=true;const signal=scope.signal;
   batchDialogOpen.value=false;
   try{
-    const result=await api.batchResources([...chosen.value],update,signal);
+    const result=await api.batchResources([...batchIDs.value],update,signal);
     if(signal.aborted)return;
-    chosen.value.clear();message(result.warning || "已更新 "+result.updated+" 条资源。",!!result.warning);
+    chosen.value.clear();batchIDs.value=[];message(result.warning || "已更新 "+result.updated+" 条资源。",!!result.warning);
     await Promise.all([loadList(),loadCategories()]);
   }catch(e){const m=failure(e,signal);if(m)message(m,true)}
   finally{if(!signal.aborted)batchBusy.value=false}
@@ -135,13 +155,13 @@ let pollTimer:ReturnType<typeof setTimeout>|undefined;
 let listRequest:AbortController|undefined;
 function stopPoll(){if(pollTimer!==undefined)clearTimeout(pollTimer);pollTimer=undefined}
 function resetSession(){
-  closeEditor();stopPoll();scope.abort();listRequest?.abort();
+  editorNeedsRefresh.value=false;closeEditor(true);stopPoll();scope.abort();listRequest?.abort();
   scope=new AbortController();
   session.value="anonymous";drive.value=null;sync.value=null;performance.value=null;resources.value=null;
   busyIds.value=new Set();pageBusy.value=false;driveBusy.value=false;perfBusy.value=false;
   notice.value="";pageError.value="";driveError.value="";perfError.value="";pollError.value="";
   query.value="";applied.value="";offset.value=0;
-  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchBusy.value=false;batchDialogOpen.value=false;renameDialogOpen.value=false;renameBusy.value=false;renameSource.value="";renameValue.value="";
+  statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchIDs.value=[];batchBusy.value=false;batchDialogOpen.value=false;renameDialogOpen.value=false;renameBusy.value=false;renameSource.value="";renameValue.value="";
 }
 function failure(e:unknown,signal:AbortSignal):string{
   if(disposed || signal.aborted)return "";
@@ -248,7 +268,7 @@ function start(){
 }
 function search(){applied.value=query.value.trim();offset.value=0;void loadList()}
 function changePage(value:number){offset.value=value;void loadList()}
-async function save(id:string,update:ResourceUpdate){
+async function save(id:string,update:ResourceUpdate,advance=false){
   if(busyIds.value.has(id))return;
   editorError.value="";
   const signal=scope.signal;busyIds.value.add(id);
@@ -257,8 +277,9 @@ async function save(id:string,update:ResourceUpdate){
     if(signal.aborted)return;
     if(resources.value)resources.value={...resources.value,items:resources.value.items.map(item=>item.id===id?{...item,...update}:item)};
     message(result.warning || "资源设置已保存。",!!result.warning);
-    closeEditor();
-    void loadList();void loadCategories();
+    editorItems.value=editorItems.value.map(item=>item.id===id?{...item,...update}:item);
+    editorDirty.value=false;editorNeedsRefresh.value=true;
+    if(advance&&editorIndex.value+1<editorItems.value.length){await moveEditor(1,true)}else{closeEditor(true)}
   }catch(e){const m=failure(e,signal);if(m){editorError.value=m;message(m,true)}}
   finally{if(!signal.aborted)busyIds.value.delete(id)}
 }
@@ -323,7 +344,7 @@ onUnmounted(()=>{layoutQuery?.removeEventListener("change",updateLayout);dispose
           <section v-else class="admin-card admin-library">
             <div class="admin-library-toolbar"><form class="admin-search" @submit.prevent="search"><input v-model="query" class="field" placeholder="搜索资源名称…" aria-label="搜索资源"><button class="btn" :disabled="pageBusy||batchBusy||busyIds.size>0">搜索</button></form><div class="admin-view-switch" role="group" aria-label="资源视图"><button :aria-pressed="view==='table'" aria-label="列表视图" @click="view='table'"><AdminIcon name="list" :size="16"/>列表</button><button :aria-pressed="view==='grid'" aria-label="网格视图" @click="view='grid'"><AdminIcon name="grid" :size="16"/>网格</button></div></div>
             <div class="admin-status-tabs" role="group" aria-label="发布状态"><button v-for="filter in [{value:'',label:'全部'},{value:'unpublished',label:'未发布'},{value:'published',label:'已发布'},{value:'featured',label:'精选'}]" :key="filter.value" type="button" class="btn" :aria-pressed="statusFilter===filter.value" :disabled="pageBusy||batchBusy" @click="selectStatus(filter.value)">{{filter.label}}</button></div><div class="admin-filters"><select v-model="categoryFilter" aria-label="分类" :disabled="pageBusy||batchBusy" @change="search"><option value="">全部分类</option><option v-if="categoryFilter&&!categories.some(c=>c.name===categoryFilter)" :value="categoryFilter">{{categoryFilter}}</option><option v-for="c in categories" :key="c.name" :value="c.name">{{c.name}} ({{c.count}})</option></select><select v-model="kindFilter" aria-label="媒体类型" :disabled="pageBusy||batchBusy" @change="search"><option value="">全部类型</option><option value="image">包含图片</option><option value="video">包含视频</option></select><button class="btn" :disabled="pageBusy||batchBusy" @click="resetFilters">清除筛选</button></div>
-            <div v-if="chosen.size" class="admin-batchbar" role="group" aria-label="批量操作"><strong>已选 {{chosen.size}} 条（当前页）</strong><button v-for="action in (['publish','unpublish','feature','unfeature','category'] as const)" :key="action" class="btn" :disabled="batchBusy||pageBusy" @click="askBatch(action)">{{{publish:'发布',unpublish:'下架',feature:'设为精选',unfeature:'取消精选',category:'修改分类'}[action]}}</button><button class="btn" @click="chosen.clear()" :disabled="batchBusy">取消选择</button></div>
+            <div v-if="chosen.size" class="admin-batchbar admin-batch-compact" role="group" aria-label="批量操作"><div class="admin-batch-summary"><strong>已选 {{chosen.size}} 条（当前页）</strong><button type="button" class="btn" @click="chosen.clear()" :disabled="batchBusy">取消选择</button></div><div class="admin-batch-actions"><button type="button" class="btn btn-primary" :disabled="batchBusy||pageBusy" @click="askBatch('publish')">发布</button><button type="button" class="btn" :disabled="batchBusy||pageBusy" @click="askBatch('unpublish')">下架</button><button type="button" class="btn" :disabled="batchBusy||pageBusy" @click="askBatch('category')">分类</button><select aria-label="其他批量操作" :disabled="batchBusy||pageBusy" value="" @change="(event)=>{const select=event.target as HTMLSelectElement;const action=select.value;if(action==='feature'||action==='unfeature')askBatch(action);select.value=''}"><option value="">更多</option><option value="feature">设为精选</option><option value="unfeature">取消精选</option></select></div></div>
             <p v-if="categoriesError" class="muted">{{categoriesError}}</p><p class="muted admin-count">共 {{resources?.total??0}} 条资源 · 仅已发布内容对公众可见</p>
             <div v-if="pageError" class="notice error">{{pageError}} <button class="btn" @click="loadList">重试</button></div>
             <AdminSkeleton v-if="pageBusy" variant="rows" :count="5"/>
@@ -343,8 +364,8 @@ onUnmounted(()=>{layoutQuery?.removeEventListener("change",updateLayout);dispose
       </div>
       <nav v-if="compact" class="admin-bottom-nav" aria-label="移动端快捷导航"><RouterLink v-for="item in tabs.slice(0,4)" :key="item.id" :to="{name:'admin',query:{tab:item.id}}" :aria-current="tab===item.id?'page':undefined"><AdminIcon :name="item.icon" :size="21"/><span>{{item.label}}</span></RouterLink><button type="button" :aria-expanded="mobileNavOpen" aria-controls="admin-navigation" @click="mobileNavOpen=!mobileNavOpen"><AdminIcon name="list" :size="21"/><span>更多</span></button></nav>
       <AdminConfirmDialog v-model="renameDialogOpen" title="重命名分类" description="这会将所有属于该分类的资源一起移动到新名称；如果目标分类已存在，两类资源会合并。" confirm-label="保存分类名称" :busy="renameBusy" @confirm="runRenameCategory"><label class="admin-dialog-label" for="rename-category">新分类名称</label><input id="rename-category" v-model="renameValue" maxlength="48" placeholder="输入新分类名称" required></AdminConfirmDialog>
-      <AdminConfirmDialog v-model="batchDialogOpen" :title="'批量'+batchLabel" :description="'确认对当前页选中的 '+chosen.size+' 条资源执行'+batchLabel+'？'+(batchAction==='publish'?'发布后公众将可访问这些媒体。':'')" :confirm-label="'确认'+batchLabel" :busy="batchBusy" :tone="batchAction==='publish'||batchAction==='unpublish'?'danger':'default'" @confirm="runBatch"><input v-if="batchAction==='category'" v-model="batchCategory" aria-label="新分类名称" placeholder="输入分类名称" maxlength="48" required></AdminConfirmDialog>
-      <dialog ref="editor" class="admin-drawer" @close="editing=null" @cancel="closeEditor"><div v-if="selected"><div class="admin-drawer-head"><h2>资源工作台</h2><button class="btn" aria-label="关闭编辑" @click="closeEditor">×</button></div><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" :initial-mode="editorMode" expanded @save="save"/></div></dialog>
+      <AdminConfirmDialog v-model="batchDialogOpen" :title="'批量'+batchLabel" :description="'确认对已选中的 '+batchIDs.length+' 条资源执行'+batchLabel+'？'+(batchAction==='publish'?'发布后公众将可访问这些媒体。':'')" :confirm-label="'确认'+batchLabel" :busy="batchBusy" :tone="batchAction==='publish'||batchAction==='unpublish'?'danger':'default'" @confirm="runBatch"><template v-if="batchAction==='category'"><label class="admin-dialog-label" for="batch-category">选择已有分类或输入新分类</label><input id="batch-category" v-model="batchCategory" placeholder="输入分类名称" maxlength="48" list="batch-category-options" required><datalist id="batch-category-options"><option v-for="c in categories" :key="c.name" :value="c.name"/></datalist><div class="admin-category-chips"><button v-for="c in [...categories].sort((a,b)=>b.count-a.count).slice(0,6)" :key="c.name" class="btn" type="button" :aria-pressed="batchCategory===c.name" @click="batchCategory=c.name">{{c.name}}</button></div></template></AdminConfirmDialog>
+      <dialog ref="editor" class="admin-drawer" @close="finishEditor" @cancel.prevent="closeEditor()"><div v-if="selected"><div class="admin-drawer-head"><h2>资源工作台</h2><button class="btn" aria-label="关闭编辑" :disabled="editorBusy" @click="closeEditor()">×</button></div><nav class="admin-resource-navigation" aria-label="当前页资源切换"><button type="button" class="btn" :disabled="editorBusy||editorIndex<=0" @click="moveEditor(-1)">上一条</button><span class="muted">当前页 {{editorIndex+1}} / {{editorItems.length}}</span><button type="button" class="btn" :disabled="editorBusy||editorIndex>=editorItems.length-1" @click="moveEditor(1)">下一条</button></nav><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" :initial-mode="editorMode" :categories="categories" :can-advance="editorIndex<editorItems.length-1" expanded @dirty-change="editorDirty=$event" @save="save"/></div></dialog>
     </div>
   </div>
 </template>

@@ -239,3 +239,24 @@
 
 /* Keep the selected media below the sticky drawer heading. */
 .admin-preview-player{scroll-margin-top:80px}
+
+/* Touch-first bulk management and resource navigation. */
+.admin-v2 .admin-resource-navigation{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.admin-v2 .admin-resource-navigation .muted{text-align:center;white-space:nowrap}
+.admin-v2 .admin-category-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.admin-v2 .admin-category-chips .btn{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}
+.admin-v2 .admin-category-chips .btn[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.admin-v2 .admin-batchbar.admin-batch-compact{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);padding:10px}
+.admin-batch-summary,.admin-batch-actions{display:flex;align-items:center;gap:8px}
+.admin-batch-summary{justify-content:space-between}
+.admin-batch-actions{flex-wrap:wrap}
+.admin-v2 .admin-batch-actions select{padding:6px 8px;min-width:0}
+.admin-v2 .admin-editor-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
+@media(max-width:767px){
+  .admin-v2 .admin-batchbar.admin-batch-compact{top:auto;bottom:calc(64px + env(safe-area-inset-bottom));padding:8px}
+  .admin-v2 .admin-batch-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .admin-v2 .admin-batch-actions .btn,.admin-v2 .admin-batch-actions select{width:100%;min-height:44px;padding-inline:4px}
+  .admin-v2 .admin-editor-actions{grid-template-columns:1fr 1fr}
+  .admin-v2 .admin-editor-actions .btn:last-child{grid-column:1/-1}
+  .admin-v2 .admin-resource-navigation .btn,.admin-v2 .admin-category-chips .btn{min-height:44px}
+}

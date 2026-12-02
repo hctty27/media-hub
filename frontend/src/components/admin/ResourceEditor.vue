@@ -4,8 +4,8 @@ import type { ResourceCard } from "../../types/resource";
 import type { ResourceUpdate } from "../../types/admin";
 import { formatCount } from "../../utils/format";
 import AdminResourcePreview from "./AdminResourcePreview.vue";
-const props=defineProps<{item:ResourceCard;busy:boolean;expanded?:boolean;initialMode?:"edit"|"preview"}>();
-const emit=defineEmits<{save:[id:string,update:ResourceUpdate]}>();
+const props=defineProps<{item:ResourceCard;busy:boolean;expanded?:boolean;initialMode?:"edit"|"preview";categories?:{name:string;count:number}[];canAdvance?:boolean}>();
+const emit=defineEmits<{save:[id:string,update:ResourceUpdate,advance?:boolean];dirtyChange:[value:boolean]}>();
 function fromItem(x:ResourceCard=props.item):ResourceUpdate {
   return {title:x.title,description:x.description,category:x.category,published:!!x.published,featured:x.featured};
 }
@@ -14,7 +14,9 @@ const failed=ref(false);
 const mode=ref<"edit"|"preview">(props.initialMode??"edit");
 watch(()=>props.item,(_next,previous)=>{if(JSON.stringify(form)===JSON.stringify(fromItem(previous))) Object.assign(form,fromItem());failed.value=false});
 const dirty=computed(()=>JSON.stringify(form)!==JSON.stringify(fromItem()));
-function submit(){emit("save",props.item.id,{...form,title:form.title.trim(),category:form.category.trim()})}
+watch(dirty,value=>emit("dirtyChange",value),{immediate:true});
+const quickCategories=computed(()=>[...(props.categories??[])].sort((a,b)=>b.count-a.count).slice(0,6));
+function submit(event:SubmitEvent){emit("save",props.item.id,{...form,title:form.title.trim(),category:form.category.trim()},(event.submitter as HTMLElement|null)?.dataset.advance==="true")}
 </script>
 <template>
   <article class="admin-resource">
@@ -28,12 +30,12 @@ function submit(){emit("save",props.item.id,{...form,title:form.title.trim(),cat
     <AdminResourcePreview v-if="mode==='preview'" :id="item.id"/>
     <form v-else class="admin-edit" @submit.prevent="submit">
         <label class="admin-editor-field"><span>资源标题</span><input v-model="form.title" class="field" maxlength="180" placeholder="资源标题" required :disabled="busy"></label>
-        <label class="admin-editor-field"><span>分类</span><input v-model="form.category" class="field" maxlength="48" placeholder="分类" required :disabled="busy"></label>
+        <label class="admin-editor-field"><span>分类</span><input v-model="form.category" class="field" maxlength="48" placeholder="分类" required :disabled="busy" :list="'editor-categories-'+item.id"></label><datalist :id="'editor-categories-'+item.id"><option v-for="c in categories??[]" :key="c.name" :value="c.name"/></datalist><div v-if="quickCategories.length" class="admin-category-chips" aria-label="常用分类"><button v-for="c in quickCategories" :key="c.name" class="btn" type="button" :disabled="busy" :aria-pressed="form.category===c.name" @click="form.category=c.name">{{c.name}}</button></div>
         <label class="admin-editor-field"><span>资源描述</span><textarea v-model="form.description" maxlength="3000" placeholder="资源描述" :disabled="busy"></textarea></label>
         <label class="checkline"><input v-model="form.published" type="checkbox" :disabled="busy"> 发布到公开网站</label>
         <label class="checkline"><input v-model="form.featured" type="checkbox" :disabled="busy"> 首页精选</label>
         <div class="admin-editor-actions"><button class="btn btn-primary" type="submit" :disabled="busy || !dirty">{{busy?'保存中…':'保存修改'}}</button>
-        <button class="btn" type="button" :disabled="busy || !dirty" @click="Object.assign(form,fromItem())">撤销修改</button></div>
+        <button v-if="canAdvance" class="btn" type="submit" data-advance="true" :disabled="busy || !dirty">保存并下一条</button><button class="btn" type="button" :disabled="busy || !dirty" @click="Object.assign(form,fromItem())">撤销修改</button></div>
     </form>
   </article>
 </template>
