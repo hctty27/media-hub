@@ -198,7 +198,15 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not read resource files")
 			return
 		}
-		item.ContentURL = "/api/public/assets/" + item.ID + "/content"
+		switch {
+		case strings.HasPrefix(item.MimeType, "image/"):
+			// Public image previews use the protected, watermarked thumbnail path.
+			// The original-image proxy is reserved for authenticated administrators.
+			item.ContentURL = publicThumbnailURL(card.ID, item.ID)
+		case strings.HasPrefix(item.MimeType, "video/"):
+			// Video playback URLs are signed and expire after a short window.
+			item.ContentURL = a.publicVideoURL(item.ID)
+		}
 		if thumbnail != "" || strings.HasPrefix(item.MimeType, "image/") || strings.HasPrefix(item.MimeType, "video/") {
 			item.ThumbnailURL = publicThumbnailURL(card.ID, item.ID)
 		}
