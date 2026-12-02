@@ -5,7 +5,7 @@ import type { ResourceUpdate } from "../../types/admin";
 import { formatCount } from "../../utils/format";
 import AdminResourcePreview from "./AdminResourcePreview.vue";
 const props=defineProps<{item:ResourceCard;busy:boolean;expanded?:boolean;initialMode?:"edit"|"preview";categories?:{name:string;count:number}[];canAdvance?:boolean}>();
-const emit=defineEmits<{save:[id:string,update:ResourceUpdate,advance?:boolean];dirtyChange:[value:boolean]}>();
+const emit=defineEmits<{save:[id:string,update:ResourceUpdate,advance?:boolean];dirtyChange:[value:boolean];sessionExpired:[]}>();
 function fromItem(x:ResourceCard=props.item):ResourceUpdate {
   return {title:x.title,description:x.description,category:x.category,published:!!x.published,featured:x.featured};
 }
@@ -27,7 +27,7 @@ function submit(event:SubmitEvent){emit("save",props.item.id,{...form,title:form
       <div class="admin-actions"><span class="tag">{{item.published?'已公开':'未公开'}}</span><a v-if="item.published" class="btn" :href="'/resources/'+encodeURIComponent(item.slug)" target="_blank" rel="noopener">公开页面 ↗</a></div>
     </div>
     <div class="admin-editor-tabs" role="group" aria-label="资源操作"><button class="btn" :aria-pressed="mode==='preview'" type="button" @click="mode='preview'">私有预览</button><button class="btn" :aria-pressed="mode==='edit'" type="button" @click="mode='edit'">编辑信息<span v-if="dirty"> · 未保存</span></button></div>
-    <AdminResourcePreview v-if="mode==='preview'" :id="item.id"/>
+    <AdminResourcePreview v-if="mode==='preview'" :id="item.id" @session-expired="emit('sessionExpired')"/>
     <form v-else class="admin-edit" @submit.prevent="submit">
         <label class="admin-editor-field"><span>资源标题</span><input v-model="form.title" class="field" maxlength="180" placeholder="资源标题" required :disabled="busy"></label>
         <label class="admin-editor-field"><span>分类</span><input v-model="form.category" class="field" maxlength="48" placeholder="分类" required :disabled="busy" :list="'editor-categories-'+item.id"></label><datalist :id="'editor-categories-'+item.id"><option v-for="c in categories??[]" :key="c.name" :value="c.name"/></datalist><div v-if="quickCategories.length" class="admin-category-chips" aria-label="常用分类"><button v-for="c in quickCategories" :key="c.name" class="btn" type="button" :disabled="busy" :aria-pressed="form.category===c.name" @click="form.category=c.name">{{c.name}}</button></div>

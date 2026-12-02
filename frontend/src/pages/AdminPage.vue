@@ -60,6 +60,7 @@ function finishEditor(){
   if(editorNeedsRefresh.value){editorNeedsRefresh.value=false;if(ready.value){void loadList();void loadCategories()}}
 }
 function closeEditor(force=false){if(!force&&!canLeaveEditor())return;editor.value?.close();finishEditor()}
+function onEditorClosed(){if(!editor.value?.open)finishEditor()}
 async function moveEditor(step:number,force=false){
   const target=editorItems.value[editorIndex.value+step];
   if(!target||(!force&&!canLeaveEditor()))return;
@@ -163,10 +164,11 @@ function resetSession(){
   query.value="";applied.value="";offset.value=0;
   statusFilter.value="";categoryFilter.value="";kindFilter.value="";categories.value=[];categoriesError.value="";chosen.value.clear();batchIDs.value=[];batchBusy.value=false;batchDialogOpen.value=false;renameDialogOpen.value=false;renameBusy.value=false;renameSource.value="";renameValue.value="";
 }
+function expireSession(){resetSession();loginError.value="登录已失效，请重新登录。"}
 function failure(e:unknown,signal:AbortSignal):string{
   if(disposed || signal.aborted)return "";
   if(e instanceof ApiError && e.status===401){
-    resetSession();loginError.value="登录已失效，请重新登录。";return "";
+    expireSession();return "";
   }
   return e instanceof Error?e.message:"请求失败";
 }
@@ -365,7 +367,7 @@ onUnmounted(()=>{layoutQuery?.removeEventListener("change",updateLayout);dispose
       <nav v-if="compact" class="admin-bottom-nav" aria-label="移动端快捷导航"><RouterLink v-for="item in tabs.slice(0,4)" :key="item.id" :to="{name:'admin',query:{tab:item.id}}" :aria-current="tab===item.id?'page':undefined"><AdminIcon :name="item.icon" :size="21"/><span>{{item.label}}</span></RouterLink><button type="button" :aria-expanded="mobileNavOpen" aria-controls="admin-navigation" @click="mobileNavOpen=!mobileNavOpen"><AdminIcon name="list" :size="21"/><span>更多</span></button></nav>
       <AdminConfirmDialog v-model="renameDialogOpen" title="重命名分类" description="这会将所有属于该分类的资源一起移动到新名称；如果目标分类已存在，两类资源会合并。" confirm-label="保存分类名称" :busy="renameBusy" @confirm="runRenameCategory"><label class="admin-dialog-label" for="rename-category">新分类名称</label><input id="rename-category" v-model="renameValue" maxlength="48" placeholder="输入新分类名称" required></AdminConfirmDialog>
       <AdminConfirmDialog v-model="batchDialogOpen" :title="'批量'+batchLabel" :description="'确认对已选中的 '+batchIDs.length+' 条资源执行'+batchLabel+'？'+(batchAction==='publish'?'发布后公众将可访问这些媒体。':'')" :confirm-label="'确认'+batchLabel" :busy="batchBusy" :tone="batchAction==='publish'||batchAction==='unpublish'?'danger':'default'" @confirm="runBatch"><template v-if="batchAction==='category'"><label class="admin-dialog-label" for="batch-category">选择已有分类或输入新分类</label><input id="batch-category" v-model="batchCategory" placeholder="输入分类名称" maxlength="48" list="batch-category-options" required><datalist id="batch-category-options"><option v-for="c in categories" :key="c.name" :value="c.name"/></datalist><div class="admin-category-chips"><button v-for="c in [...categories].sort((a,b)=>b.count-a.count).slice(0,6)" :key="c.name" class="btn" type="button" :aria-pressed="batchCategory===c.name" @click="batchCategory=c.name">{{c.name}}</button></div></template></AdminConfirmDialog>
-      <dialog ref="editor" class="admin-drawer" @close="finishEditor" @cancel.prevent="closeEditor()"><div v-if="selected"><div class="admin-drawer-head"><h2>资源工作台</h2><button class="btn" aria-label="关闭编辑" :disabled="editorBusy" @click="closeEditor()">×</button></div><nav class="admin-resource-navigation" aria-label="当前页资源切换"><button type="button" class="btn" :disabled="editorBusy||editorIndex<=0" @click="moveEditor(-1)">上一条</button><span class="muted">当前页 {{editorIndex+1}} / {{editorItems.length}}</span><button type="button" class="btn" :disabled="editorBusy||editorIndex>=editorItems.length-1" @click="moveEditor(1)">下一条</button></nav><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" :initial-mode="editorMode" :categories="categories" :can-advance="editorIndex<editorItems.length-1" expanded @dirty-change="editorDirty=$event" @save="save"/></div></dialog>
+      <dialog ref="editor" class="admin-drawer" @close="onEditorClosed" @cancel.prevent="closeEditor()"><div v-if="selected"><div class="admin-drawer-head"><h2>资源工作台</h2><button class="btn" aria-label="关闭编辑" :disabled="editorBusy" @click="closeEditor()">×</button></div><nav class="admin-resource-navigation" aria-label="当前页资源切换"><button type="button" class="btn" :disabled="editorBusy||editorIndex<=0" @click="moveEditor(-1)">上一条</button><span class="muted">当前页 {{editorIndex+1}} / {{editorItems.length}}</span><button type="button" class="btn" :disabled="editorBusy||editorIndex>=editorItems.length-1" @click="moveEditor(1)">下一条</button></nav><div v-if="editorError" class="notice error" role="alert">{{editorError}}</div><ResourceEditor :key="selected.id" :item="selected" :busy="busyIds.has(selected.id)" :initial-mode="editorMode" :categories="categories" :can-advance="editorIndex<editorItems.length-1" expanded @dirty-change="editorDirty=$event" @session-expired="expireSession" @save="save"/></div></dialog>
     </div>
   </div>
 </template>

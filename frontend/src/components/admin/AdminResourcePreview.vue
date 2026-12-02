@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { getAdminResource } from "../../api/admin";
+import { ApiError } from "../../api/client";
 import type { MediaAsset, ResourceDetail } from "../../types/resource";
 import AdminIcon from "./AdminIcon.vue";
 const props=defineProps<{id:string}>();
+const emit=defineEmits<{sessionExpired:[]}>();
 const detail=ref<ResourceDetail|null>(null);
 const loading=ref(false);
 const error=ref("");
@@ -23,7 +25,7 @@ async function load(){
   const controller=new AbortController();request=controller;
   loading.value=true;error.value="";detail.value=null;active.value=null;failed.value=new Set();limit.value=24;
   try{const result=await getAdminResource(props.id,controller.signal);if(!controller.signal.aborted)detail.value=result}
-  catch(e){if(!controller.signal.aborted)error.value=e instanceof Error?e.message:"无法加载预览"}
+  catch(e){if(!controller.signal.aborted){if(e instanceof ApiError&&e.status===401)emit("sessionExpired");else error.value=e instanceof Error?e.message:"无法加载预览"}}
   finally{if(request===controller)loading.value=false}
 }
 async function choose(asset:MediaAsset){
