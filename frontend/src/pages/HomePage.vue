@@ -28,7 +28,8 @@ loadHome();
 </script>
 <template>
   <main class="public-container public-home">
-    <RequestState :loading="loading" :error="error" @retry="reload" skeleton>
+    <div v-if="loading" class="public-hero-placeholder" role="status" aria-label="正在载入首页"></div>
+    <RequestState v-else :loading="false" :error="error" @retry="reload">
       <section v-if="latest" class="public-hero" :class="{'public-hero--empty':!hero?.cover_url||heroFailed}">
         <img v-if="hero?.cover_url&&!heroFailed" class="public-hero__image" :src="hero.cover_url" alt="" fetchpriority="high" decoding="async" @error="heroFailed=true">
         <div class="public-hero__veil"></div>
@@ -58,6 +59,7 @@ loadHome();
       <SectionHeading title="最近更新" link="/search"/>
       <ResourceGrid :items="items.slice(0,12)" empty="暂时没有公开内容。"/>
     </section>
+    <section v-else-if="loading" class="public-content-section" aria-label="资源加载中"><SectionHeading title="最近更新"/><RequestState :loading="true" error="" skeleton/></section>
     <section v-if="popular.length" class="public-content-section public-content-section--last">
       <SectionHeading title="热门资源" link="/search?sort=popular"/>
       <ResourceGrid :items="popular.slice(0,8)" variant="compact"/>
