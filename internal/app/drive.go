@@ -63,11 +63,11 @@ type syncResult struct {
 	Assets    int `json:"assets"`
 }
 
-func (a *App) oauthConfig() *oauth2.Config {
+func (a *App) oauthConfig(redirectURL string) *oauth2.Config {
 	return &oauth2.Config{
 		ClientID:     a.cfg.GoogleClientID,
 		ClientSecret: a.cfg.GoogleClientSecret,
-		RedirectURL:  a.cfg.GoogleRedirectURL,
+		RedirectURL:  redirectURL,
 		Scopes:       []string{driveReadonlyScope},
 		Endpoint:     google.Endpoint,
 	}
@@ -153,7 +153,7 @@ func (a *App) driveClient(ctx context.Context) (*http.Client, error) {
 	// Token refresh must not inherit the lifetime of the first media request.
 	refreshContext := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: 20 * time.Second})
 	source := &persistingTokenSource{
-		app: a, source: a.oauthConfig().TokenSource(refreshContext, token),
+		app: a, source: a.oauthConfig("").TokenSource(refreshContext, token),
 		last: *token, generation: a.driveGeneration,
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()

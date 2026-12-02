@@ -9,8 +9,8 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
+	"regexp"
 	"time"
 )
 
@@ -41,7 +41,7 @@ func thumbnailCacheControl(admin, edge bool) string {
 }
 
 func (a *App) thumbnailCDNEnabled() bool {
-	return a.cfg.CloudflareZoneID != "" && a.cfg.CloudflareCachePurgeToken != "" && a.cfg.PublicBaseURL != ""
+	return a.cfg.CloudflareZoneID != "" && a.cfg.CloudflareCachePurgeToken != ""
 }
 
 // Unlike the original-media proxy, this endpoint can only return validated,
@@ -71,8 +71,11 @@ func (a *App) publicThumbnail(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "media storage is not connected")
 		return
 	}
-	origin, _ := url.Parse(a.cfg.PublicBaseURL)
-	edge := a.thumbnailCDNEnabled() && origin != nil && strings.EqualFold(r.Host, origin.Host)
+	edge := false
+	if a.thumbnailCDNEnabled() {
+		_, originErr := publicOrigin(r)
+		edge = originErr == nil
+	}
 	if !a.serveThumbnail(w, r, client, driveID, version, hint, false, edge) {
 		http.NotFound(w, r)
 	}
@@ -80,7 +83,18 @@ func (a *App) publicThumbnail(w http.ResponseWriter, r *http.Request) {
 
 // Purge only the affected resource prefix, or all thumbnail paths on Drive
 // sync / disconnect. Never purge other websites or the entire zone.
-func (a *App) purgeThumbnailPrefix(resourceID string) (err error) {
+func (a *App) purgeThumbnailPrefix(r *http.Request, resourceID string) error {
+	if !a.thumbnailCDNEnabled() {
+		return nil
+	}
+	origin, err := publicOrigin(r)
+	if err != nil {
+		return fmt.Errorf("could not determine public origin for cache purge: %w", err)
+	}
+	return a.purgeThumbnailPrefixAtOrigin(origin, resourceID)
+}
+
+func (a *App) purgeThumbnailPrefixAtOrigin(origin, resourceID string) (err error) {
 	if !a.thumbnailCDNEnabled() {
 		return nil
 	}
@@ -89,8 +103,8 @@ func (a *App) purgeThumbnailPrefix(resourceID string) (err error) {
 			log.Printf("Cloudflare thumbnail purge failed: %v", err)
 		}
 	}()
-	u, err := url.Parse(a.cfg.PublicBaseURL)
-	if err != nil {
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !isHCsiHost(strings.ToLower(u.Hostname())) || u.Port() != "" {
 		return fmt.Errorf("invalid public origin")
 	}
 	prefix := u.Host + publicThumbnailPrefix

@@ -77,7 +77,7 @@ func (a *App) adminBatchResources(w http.ResponseWriter, r *http.Request) {
 	// Unpublishing must invalidate shared edge thumbnails. Purge only this
 	// MediaHub thumbnail URL prefix, never the entire Cloudflare zone.
 	if in.Published!=nil && !*in.Published {
-		if err := a.purgeThumbnailPrefix(""); err != nil {
+		if err := a.purgeThumbnailPrefix(r, ""); err != nil {
 			result["warning"] = "资源已下架，但 CDN 缩略图缓存清理失败，请手动清理 MediaHub 缩略图缓存。"
 		}
 	}

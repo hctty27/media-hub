@@ -15,7 +15,7 @@
 - 同步不会自动公开资源。管理员需要逐条编辑标题、描述、分类，并勾选“发布到公开网站”。
 - 公开图片使用带水印的预览图，原图仅管理员可访问；公开视频使用短时效 HMAC 签名的 Range 代理 URL，不暴露 Google Drive 文件 ID。
 - robots.txt 禁止所有爬虫，停用 sitemap，并通过 X-Robots-Tag 声明不索引。
-- Cloudflare WAF 按 `media.hcsi.cc` Host 限定：拦截已知 AI 爬虫 User-Agent，对常见自动化客户端发起 Managed Challenge。
+- Cloudflare WAF 按 `mp.hcsi.cc` Host 限定：拦截已知 AI 爬虫 User-Agent，对常见自动化客户端发起 Managed Challenge。
 - Docker Compose、健康检查、CI 和显式触发的 GHCR Release 工作流。
 
 ## 前端开发
@@ -117,14 +117,14 @@ DATABASE_URL=postgres://root:URL_ENCODED_ROOT_PASSWORD@postgres:5432/mediahub?ss
 
 将 `URL_ENCODED_ROOT_PASSWORD` 替换为实际密码；密码中的 `@`、`#`、`/`、`$` 等保留字符必须进行 URL 编码。不要把真实密码提交到 Git。
 
-保留以下公开站点配置：
+保留以下站点安全配置：
 
 ```dotenv
 COOKIE_SECURE=true
 SESSION_DAYS=30
-PUBLIC_BASE_URL=https://media.hcsi.cc
-GOOGLE_REDIRECT_URL=https://media.hcsi.cc/api/admin/drive/callback
 ```
+
+公开域名由 Go 服务从 Cloudflare 回源请求的 Host、X-Forwarded-Proto、CF-Connecting-IP 和 CF-Ray 自动识别，无需配置 PUBLIC_BASE_URL 或 GOOGLE_REDIRECT_URL。生产环境必须通过 Cloudflare Tunnel 访问，并保持 HTTPS。Google OAuth 回调地址会自动生成为当前域名下的 `/api/admin/drive/callback`。
 
 Google OAuth 的 Client ID 和 Client Secret 可先留空，网站基础部署成功后再配置。
 
@@ -178,8 +178,7 @@ docker exec postgres pg_isready -U root -d mediahub
 
 ```bash
 docker ps -a --filter name=media-hub-postgres
-# 确认旧容器已不存在且不再挂载该目录后：
-rm -rf /home/project/media-hub/data/postgres
+# 确认旧容器已不存在、数据已备份且不再需要后，再手动清理该目录。
 ```
 
 不要删除服务器共享 PostgreSQL 自己的数据目录（例如 `/home/server/docker/postgres`）。
@@ -191,7 +190,7 @@ rm -rf /home/project/media-hub/data/postgres
 1. 打开 **Networking → Tunnels**。
 2. 选择服务器现有的 `hk-server` Tunnel。
 3. 添加 **Published application**。
-4. Hostname：`media.hcsi.cc`。
+4. Hostname：`mp.hcsi.cc`。
 5. Service URL：`http://media-hub:8080`。
 6. 保存。
 
@@ -201,9 +200,9 @@ Cloudflare Tunnel 容器必须与 `media-hub` 容器共享 `my-network`。不要
 
 访问：
 
-- 网站：`https://media.hcsi.cc`
-- 管理后台：`https://media.hcsi.cc/admin`
-- 健康检查：`https://media.hcsi.cc/api/health`
+- 网站：`https://mp.hcsi.cc`
+- 管理后台：`https://mp.hcsi.cc/admin`
+- 健康检查：`https://mp.hcsi.cc/api/health`
 
 后台密码为 `.env` 中的 `ADMIN_PASSWORD`。
 
@@ -211,7 +210,7 @@ Cloudflare Tunnel 容器必须与 `media-hub` 容器共享 `my-network`。不要
 
 1. 在 Google Cloud 项目中启用 Google Drive API。
 2. 创建 OAuth Client ID，类型选择 Web application。
-3. 在 Authorized redirect URIs 中添加：`https://media.hcsi.cc/api/admin/drive/callback`。
+3. 在 Authorized redirect URIs 中添加：`https://mp.hcsi.cc/api/admin/drive/callback`。
 4. 把 Client ID、Client Secret 填入服务器 `.env`。
 5. 重建应用容器：`docker compose up -d app`。
 6. 登录网站 `/admin`，点击“连接 Google Drive”，使用拥有目标目录访问权限的 Google 账号授权。
@@ -270,7 +269,7 @@ docker exec postgres pg_dump -U root -d mediahub -Fc > "backups/mediahub-$(date 
 - 视频播放由应用服务器代理 Drive 流量，服务器出口带宽、Drive API 配额和 Google 下载限制会影响体验。高访问量时应增加 CDN / R2 缓存层。
 - 图片公开预览使用 Google Drive 缩略图并由服务端添加水印、重新编码；它不是原图，原图公开代理会拒绝游客请求。
 - 视频仍通过 Range 代理读取原始媒体。4 小时 HMAC 签名只限制链接有效期，不阻止持有有效链接的访客下载 MP4；要进一步提高下载门槛，需要迁移到 HLS（Cloudflare Stream 签名播放，或自建 FFmpeg + R2）。HLS 仍无法防止录屏或逐片保存。
-- Cloudflare 防护规则限定 `media.hcsi.cc`。不要在 `hcsi.cc` Zone 开启全站 Bot Fight Mode / AI Crawl Control，否则会影响 `tgb`、`stock`、`cpa`、`cuk` 等同 Zone 子域名。详见 [媒体保护说明](docs/MEDIA_PROTECTION.md)。
+- Cloudflare 防护规则限定 `mp.hcsi.cc`。不要在 `hcsi.cc` Zone 开启全站 Bot Fight Mode / AI Crawl Control，否则会影响 `tgb`、`stock`、`cpa`、`cuk` 等同 Zone 子域名。详见 [媒体保护说明](docs/MEDIA_PROTECTION.md)。
 
 ## 性能优化
 

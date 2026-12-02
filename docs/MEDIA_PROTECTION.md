@@ -1,6 +1,6 @@
 # MediaHub 媒体保护与反爬虫
 
-本文记录 MediaHub（`https://media.hcsi.cc`）的公开媒体保护边界、Cloudflare 规则和后续视频保护方案。
+本文记录 MediaHub（`https://mp.hcsi.cc`）的公开媒体保护边界、Cloudflare 规则和后续视频保护方案。
 
 ## 当前已实现
 
@@ -39,12 +39,12 @@
 
 ## Cloudflare 配置
 
-`hcsi.cc` Zone 同时承载多个子域名（包括 `media.hcsi.cc`、`tgb.hcsi.cc`、`stock.hcsi.cc`、`cpa.hcsi.cc`、`cuk.hcsi.cc`）。因此，MediaHub 的反爬规则必须按 Host 限定，不要开启会影响整个 Zone 的全站 Bot Fight Mode、AI Crawl Control 或全局 robots 托管。
+`hcsi.cc` Zone 同时承载多个子域名（包括 `mp.hcsi.cc`、`tgb.hcsi.cc`、`stock.hcsi.cc`、`cpa.hcsi.cc`、`cuk.hcsi.cc`）。因此，MediaHub 的反爬规则必须按 Host 限定，不要开启会影响整个 Zone 的全站 Bot Fight Mode、AI Crawl Control 或全局 robots 托管。
 
 当前 WAF 自定义规则集名称为 **MediaHub scoped anti-scraping**，匹配条件均包含：
 
 ```text
-http.host eq "media.hcsi.cc"
+http.host eq "mp.hcsi.cc"
 ```
 
 规则行为：
@@ -59,7 +59,7 @@ http.host eq "media.hcsi.cc"
 - User-Agent 可以伪造。使用正常 Chrome User-Agent 的自动化脚本可能绕过基于 User-Agent 的规则。
 - Managed Challenge 可以增加自动化成本，但不能保证所有自动化浏览器都会被识别。
 - robots.txt 不具有强制执行能力。
-- Cloudflare 规则只作用于 `media.hcsi.cc`，不应影响其他子域名。
+- Cloudflare 规则只作用于 `mp.hcsi.cc`，不应影响其他子域名。
 - 不要把全 Zone 的 Bot Fight Mode 当作 MediaHub 专属设置。
 
 ## 下一阶段：视频 HLS
@@ -71,7 +71,7 @@ http.host eq "media.hcsi.cc"
 - 上传视频并由 Cloudflare 自动转码为 HLS/DASH。
 - 每条视频启用 Require Signed URLs。
 - 播放时由 MediaHub 后端签发短时效 token。
-- 设置 Allowed Origins 为 `media.hcsi.cc`。
+- 设置 Allowed Origins 为 `mp.hcsi.cc`。
 - 不启用 MP4 下载。
 
 Cloudflare Stream 按存储分钟数和交付分钟数计费；迁移前应先统计视频总时长和预计播放量。

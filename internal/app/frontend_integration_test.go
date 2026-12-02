@@ -15,7 +15,7 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	if dsn == "" { t.Skip("dedicated test database not configured") }
 	ctx,cancel := context.WithTimeout(context.Background(),30*time.Second)
 	defer cancel()
-	a,err := New(ctx,Config{DatabaseURL:dsn,AdminPassword:"mediahub-integration-password",SessionDays:1,EncryptionKey:make([]byte,32),PublicBaseURL:"https://example.test"})
+	a,err := New(ctx,Config{DatabaseURL:dsn,AdminPassword:"mediahub-integration-password",SessionDays:1,EncryptionKey:make([]byte,32)})
 	if err != nil { t.Fatal(err) }
 	defer a.Close()
 	id := randomUUID()

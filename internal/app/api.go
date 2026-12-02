@@ -300,7 +300,7 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 	}
 	result := map[string]any{"updated": true}
 	if !input.Published {
-		if err := a.purgeThumbnailPrefix(resourceID); err != nil {
+		if err := a.purgeThumbnailPrefix(r, resourceID); err != nil {
 			result["warning"] = "资源已取消公开，但 CDN 缓存清理失败，请重试保存或手动清理缓存。"
 		}
 	}
@@ -319,17 +319,23 @@ func (a *App) adminDriveStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) adminDriveConnect(w http.ResponseWriter, r *http.Request) {
-	if a.cfg.GoogleClientID == "" || a.cfg.GoogleRedirectURL == "" {
+	if a.cfg.GoogleClientID == "" {
 		writeError(w, http.StatusBadRequest, "configure Google OAuth client and redirect URL first")
 		return
 	}
+	redirectURL, err := publicOrigin(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "open MediaHub through its Cloudflare HTTPS domain before connecting Google Drive")
+		return
+	}
+	redirectURL += "/api/admin/drive/callback"
 	state := randomState()
 	http.SetCookie(w, &http.Cookie{
 		Name: "mh_oauth_state", Value: state, Path: "/api/admin/drive",
 		HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
 		MaxAge: 600,
 	})
-	authURL := a.oauthConfig().AuthCodeURL(
+	authURL := a.oauthConfig(redirectURL).AuthCodeURL(
 		state,
 		oauth2.AccessTypeOffline,
 		oauth2.SetAuthURLParam("prompt", "consent"),
@@ -348,7 +354,13 @@ func (a *App) adminDriveCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: "mh_oauth_state", Value: "", Path: "/api/admin/drive", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
-	token, err := a.oauthConfig().Exchange(r.Context(), r.URL.Query().Get("code"))
+	redirectURL, originErr := publicOrigin(r)
+	if originErr != nil {
+		writeError(w, http.StatusBadRequest, "Google OAuth callback must use the same trusted HTTPS domain")
+		return
+	}
+	redirectURL += "/api/admin/drive/callback"
+	token, err := a.oauthConfig(redirectURL).Exchange(r.Context(), r.URL.Query().Get("code"))
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "Google OAuth exchange failed")
 		return
@@ -366,7 +378,7 @@ func (a *App) adminDriveCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not securely save Google credentials")
 		return
 	}
-	_ = a.purgeThumbnailPrefix("")
+	_ = a.purgeThumbnailPrefix(r, "")
 	http.Redirect(w, r, "/admin?drive=connected", http.StatusFound)
 }
 
@@ -381,7 +393,7 @@ func (a *App) adminDriveDisconnect(w http.ResponseWriter, r *http.Request) {
 	a.resetDriveClientLocked()
 	a.driveMu.Unlock()
 	result := map[string]any{"connected": false}
-	if err := a.purgeThumbnailPrefix(""); err != nil {
+	if err := a.purgeThumbnailPrefix(r, ""); err != nil {
 		result["warning"] = "已断开授权，但 CDN 缓存清理失败，请手动清理缓存。"
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -412,6 +424,15 @@ func (a *App) adminSetRootFolder(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) adminStartSync(w http.ResponseWriter, r *http.Request) {
+	purgeOrigin := ""
+	if a.thumbnailCDNEnabled() {
+		var err error
+		purgeOrigin, err = publicOrigin(r)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "could not determine trusted Cloudflare public domain for cache invalidation")
+			return
+		}
+	}
 	a.syncMu.Lock()
 	if a.syncState.Running {
 		a.syncMu.Unlock()
@@ -426,7 +447,7 @@ func (a *App) adminStartSync(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		result, err := a.syncDrive(ctx)
 		// Stable thumbnail URLs must be invalidated after metadata changes, even on partial sync.
-		purgeErr := a.purgeThumbnailPrefix("")
+		purgeErr := a.purgeThumbnailPrefixAtOrigin(purgeOrigin, "")
 		if err == nil && purgeErr != nil {
 			err = fmt.Errorf("Drive sync completed, but CDN thumbnail purge failed; retry sync or purge manually")
 		}
