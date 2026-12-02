@@ -200,9 +200,8 @@ func (a *App) publicResource(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case strings.HasPrefix(item.MimeType, "image/"):
-			// Public image previews use the protected, watermarked thumbnail path.
-			// The original-image proxy is reserved for authenticated administrators.
-			item.ContentURL = publicThumbnailURL(card.ID, item.ID)
+			// The lightbox loads the full-resolution image through a signed app proxy.
+			item.ContentURL = a.publicImageURL(item.ID)
 		case strings.HasPrefix(item.MimeType, "video/"):
 			// Video playback URLs are signed and expire after a short window.
 			item.ContentURL = a.publicVideoURL(item.ID)
