@@ -1,3 +1,2 @@
-request: 2026-12-02-transparent-mp-symbol
-source: PR #27
-reason: publish transparent MP brand artwork to GHCR
+Release admin mobile workspace and private resource previews (#28)
+Source: 01f01028c1f98788ff59a6c1fc250c19860ab72d
