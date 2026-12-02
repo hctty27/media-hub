@@ -17,8 +17,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const frontendTitle = "MP — Media Platform"
-const frontendDescription = "MP 是一个专注于媒体发现与浏览的平台，精选图片与视频内容，带来简洁沉浸的浏览体验。"
+const frontendTitle = "MP 18+ — Adult Media"
+const frontendDescription = "MP 18+ 是一个面向成年用户的私密媒体平台，提供图片与视频内容的发现和浏览体验。尊重隐私、授权与内容安全。"
 
 func renderFrontendHTML(content []byte, title, description string) string {
 	return strings.NewReplacer(
@@ -27,11 +27,19 @@ func renderFrontendHTML(content []byte, title, description string) string {
 	).Replace(string(content))
 }
 
-// Only expose Vite's generated assets and the public favicon, never the
+// Only expose Vite-generated assets and the explicit public brand assets; never expose
 // embedded schema, source files or an HTML fallback for missing assets.
+func isPublicBrandAsset(name string) bool {
+	switch name {
+	case "favicon.svg", "mp-logo.webp", "mp-icon.webp", "18-plus.svg":
+		return true
+	default:
+		return false
+	}
+}
 func (a *App) frontendAsset(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
-	if !fs.ValidPath(name) || (name != "favicon.svg" && !strings.HasPrefix(name, "assets/")) {
+	if !fs.ValidPath(name) || (!isPublicBrandAsset(name) && !strings.HasPrefix(name, "assets/")) {
 		http.NotFound(w, r)
 		return
 	}
@@ -47,12 +55,14 @@ func (a *App) frontendAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	case ".svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
+	case ".webp":
+		w.Header().Set("Content-Type", "image/webp")
 	default:
 		if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
 			w.Header().Set("Content-Type", ct)
 		}
 	}
-	if name == "favicon.svg" {
+	if isPublicBrandAsset(name) {
 		w.Header().Set("Cache-Control", "public, max-age=300")
 	} else {
 		// Vite emits content-hashed filenames into assets/.
@@ -79,10 +89,10 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	switch r.URL.Path {
 	case "/search":
-		title = "搜索 — MP"
+		title = "搜索内容 — MP 18+"
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
 	case "/admin", "/admin/":
-		title = "管理后台 — MP"
+		title = "管理后台 — MP 18+"
 		w.Header().Set("X-Robots-Tag", "noindex")
 	}
 	if slug := r.PathValue("slug"); slug != "" {
@@ -92,13 +102,13 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 		).Scan(&dbTitle, &dbDescription)
 		switch {
 		case err == nil:
-			title = dbTitle + " — MP"
+			title = dbTitle + " — MP 18+"
 			if dbDescription != "" {
 				description = dbDescription
 			}
 		case errors.Is(err, pgx.ErrNoRows):
 			status = http.StatusNotFound
-			title = "资源不存在 — MP"
+			title = "资源不存在 — MP 18+"
 			w.Header().Set("X-Robots-Tag", "noindex")
 		default:
 			http.Error(w, "resource temporarily unavailable", http.StatusServiceUnavailable)

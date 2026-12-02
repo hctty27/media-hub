@@ -270,7 +270,7 @@ onUnmounted(()=>{layoutQuery?.removeEventListener("change",updateLayout);dispose
     <div v-else-if="session==='anonymous'" class="admin-login-screen"><AdminLogin :busy="loginBusy" :error="loginError" @login="login"/><RouterLink to="/" class="admin-back">← 返回公开网站</RouterLink></div>
     <div v-else class="admin-workspace">
       <aside class="admin-sidebar" :class="{'is-menu-open':mobileNavOpen}">
-        <div class="admin-sidebar-head"><RouterLink :to="{name:'admin'}" class="admin-brand" @click="mobileNavOpen=false"><span class="admin-brand-mark">MP</span><span><strong>MP</strong><small>媒体管理工作台</small></span></RouterLink><button v-if="compact" type="button" class="btn admin-menu-toggle" :aria-expanded="mobileNavOpen" aria-controls="admin-navigation" @click="mobileNavOpen=!mobileNavOpen"><AdminIcon :name="mobileNavOpen?'close':'list'" :size="20"/>{{mobileNavOpen?'收起':'菜单'}}</button></div>
+        <div class="admin-sidebar-head"><RouterLink :to="{name:'admin'}" class="admin-brand" @click="mobileNavOpen=false"><img class="admin-brand-logo" src="/mp-logo.webp" alt="MP Adult Media"></RouterLink><button v-if="compact" type="button" class="btn admin-menu-toggle" :aria-expanded="mobileNavOpen" aria-controls="admin-navigation" @click="mobileNavOpen=!mobileNavOpen"><AdminIcon :name="mobileNavOpen?'close':'list'" :size="20"/>{{mobileNavOpen?'收起':'菜单'}}</button></div>
         <nav id="admin-navigation" aria-label="管理导航" class="admin-nav">
           <RouterLink v-for="item in tabs" :key="item.id" :to="{name:'admin',query:{tab:item.id}}" :class="{active:tab===item.id}" :aria-current="tab===item.id?'page':undefined" @click="mobileNavOpen=false"><AdminIcon :name="item.icon" :size="18"/>{{item.label}}</RouterLink>
         </nav>

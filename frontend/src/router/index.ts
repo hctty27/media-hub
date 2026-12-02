@@ -22,12 +22,12 @@ router.beforeEach(to=>{
 });
 router.afterEach(to=>{
   const titles:Record<string,string>={
-    home:"MP — 媒体平台",
-    search:"搜索内容 — MP",admin:"管理后台 — MP","age-check":"年龄访问确认 — MP",
-    "resource-detail":"媒体合集 — MP","not-found":"页面不存在 — MP",
+    home:"MP 18+ — Adult Media",
+    search:"搜索内容 — MP 18+",admin:"管理后台 — MP 18+","age-check":"年龄访问确认 — MP 18+",
+    "resource-detail":"成人媒体合集 — MP 18+","not-found":"页面不存在 — MP 18+",
   };
   if(to.name!=="resource-detail")document.title=titles[String(to.name)]??titles.home!;
-  const description="MP 媒体平台。发现、浏览和探索精选图片与视频内容。仅限达到当地法定成年年龄的用户访问。";
+  const description="MP 18+ 成人媒体平台。专为达到所在地区法定成年年龄的用户提供图片与视频内容浏览体验。尊重隐私、授权与内容安全。";
   document.querySelector('meta[name="description"]')?.setAttribute("content",description);
   document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
   document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);

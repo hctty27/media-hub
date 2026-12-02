@@ -9,7 +9,7 @@ const route = useRoute();
     <AppHeader />
     <RouterView />
     <footer class="public-footer">
-      <div class="public-footer__brand"><strong>MP</strong><small>MEDIA PLATFORM</small></div>
+      <div class="public-footer__brand"><img src="/mp-logo.webp" alt="MP Adult Media"></div>
       <p>18+ · 仅供达到所在地区法定成年年龄的用户访问。尊重隐私、授权与内容安全。</p>
       <span class="public-footer__copy">© {{ new Date().getFullYear() }} MP</span>
     </footer>

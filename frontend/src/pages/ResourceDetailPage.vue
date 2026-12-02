@@ -55,8 +55,8 @@ watch(()=>route.params.slug,()=>{shown.value=24;selected.value=null;failedThumbn
 watch(item,async value=>{
   relatedController?.abort();related.value=[];
   if(!value)return;
-  document.title=value.title+" — MP";
-  const description=value.description||"精选媒体合集。发现值得观看和收藏的内容。";
+  document.title=value.title+" — MP 18+";
+  const description=value.description||"精选成人媒体合集。仅供达到所在地区法定成年年龄的用户访问。";
   document.querySelector('meta[name="description"]')?.setAttribute("content",description);
   document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
   document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);

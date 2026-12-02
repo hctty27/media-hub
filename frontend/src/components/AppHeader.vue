@@ -17,9 +17,8 @@ function search() {
 <template>
   <header class="public-header">
     <div class="public-header__inner">
-      <RouterLink class="public-brand" to="/" aria-label="MP 首页">
-        <span class="public-brand-mark">MP</span>
-        <span class="public-brand-copy"><strong>MP</strong><small>MEDIA PLATFORM</small></span>
+      <RouterLink class="public-brand" to="/" aria-label="MP 成人媒体首页">
+        <img class="public-brand-logo" src="/mp-logo.webp" alt="MP Adult Media">
       </RouterLink>
       <nav class="public-nav" aria-label="主导航">
         <RouterLink to="/" exact-active-class="is-active">发现</RouterLink>
@@ -31,7 +30,7 @@ function search() {
         <button class="public-header-search-submit" type="submit" aria-label="提交搜索">搜索</button>
       </form>
       <div class="public-header__actions">
-        <span class="public-age-pill">18+</span>
+        <img class="public-age-pill-icon" src="/18-plus.svg" alt="18+">
         <button class="public-icon-button public-mobile-search" type="button" aria-label="打开搜索" :aria-expanded="mobileSearchOpen" @click="mobileSearchOpen=!mobileSearchOpen">⌕</button>
       </div>
     </div>
