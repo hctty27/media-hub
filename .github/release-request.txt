@@ -1,3 +1,3 @@
-request: 2026-12-02-mp-approved-artwork
-source: PR #25
-reason: publish approved MP brand artwork to GHCR
+request: 2026-12-02-compact-mp-symbol
+source: PR #26
+reason: publish compact MP brand symbol to GHCR
