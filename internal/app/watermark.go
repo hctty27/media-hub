@@ -79,8 +79,11 @@ func watermarkThumbnail(data []byte, assetID string) ([]byte, string, error) {
 	if len(identifier) > 8 {
 		identifier = identifier[:8]
 	}
-	label := "FRAME " + identifier
-	textWidth := len(label) * 6
+	label := "FRAME"
+	if width >= 240 {
+		label += " " + identifier
+	}
+	textWidth := len(label) * 12
 	stepY := height / 3
 	if stepY < 64 {
 		stepY = 64
@@ -103,6 +106,7 @@ func watermarkThumbnail(data []byte, assetID string) ([]byte, string, error) {
 }
 
 func drawWatermarkText(dst *image.RGBA, x, y int, value string) {
+	const scale = 2
 	for _, character := range value {
 		glyph := watermarkGlyphs[character]
 		for row, mask := range glyph {
@@ -110,11 +114,16 @@ func drawWatermarkText(dst *image.RGBA, x, y int, value string) {
 				if mask&(1<<(4-column)) == 0 {
 					continue
 				}
-				blendWatermarkPixel(dst, x+column+1, y+row+1, color.RGBA{A: 90})
-				blendWatermarkPixel(dst, x+column, y+row, color.RGBA{R: 255, G: 255, B: 255, A: 105})
+				for dy := 0; dy < scale; dy++ {
+					for dx := 0; dx < scale; dx++ {
+						px, py := x+column*scale+dx, y+row*scale+dy
+						blendWatermarkPixel(dst, px+1, py+1, color.RGBA{A: 90})
+						blendWatermarkPixel(dst, px, py, color.RGBA{R: 255, G: 255, B: 255, A: 105})
+					}
+				}
 			}
 		}
-		x += 6
+		x += 5 * scale + scale
 	}
 }
 
