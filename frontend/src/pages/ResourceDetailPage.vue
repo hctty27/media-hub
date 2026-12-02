@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed,onScopeDispose,ref,watch } from "vue";
+import { computed,onMounted,onScopeDispose,ref,watch } from "vue";
 import { RouterLink,useRoute,useRouter } from "vue-router";
 import { getResource,getResources } from "../api/public";
 import { useRequest } from "../composables/useRequest";
@@ -20,6 +20,32 @@ const videos=computed(()=>item.value?.assets.filter(a=>a.mime_type.startsWith("v
 const images=computed(()=>item.value?.assets.filter(a=>a.mime_type.startsWith("image/"))??[]);
 const visibleVideos=computed(()=>videos.value.slice(0,shown.value));
 const visibleImages=computed(()=>images.value.slice(0,shown.value));
+function columnsForWidth(width:number){return width<=760?2:width<=1080?3:width<=1439?4:5}
+const photoColumnCount=ref(typeof window==="undefined"?2:columnsForWidth(window.innerWidth));
+function updatePhotoColumns(){photoColumnCount.value=columnsForWidth(window.innerWidth)}
+onMounted(()=>window.addEventListener("resize",updatePhotoColumns,{passive:true}));
+onScopeDispose(()=>window.removeEventListener("resize",updatePhotoColumns));
+const photoColumns=computed(()=>{
+  const columns=Array.from({length:photoColumnCount.value},()=>({assets:[] as MediaAsset[],height:0}));
+  for(const asset of visibleImages.value){
+    let target=0;
+    for(let index=1;index<columns.length;index++)if(columns[index].height<columns[target].height)target=index;
+    const ratio=asset.width>0&&asset.height>0?asset.height/asset.width:0.75;
+    columns[target].assets.push(asset);
+    columns[target].height+=ratio*1000+38+12;
+  }
+  return columns.map(column=>column.assets);
+});
+const visibleTags=computed(()=>{
+  const category=item.value?.category.trim();
+  const seen=new Set<string>();
+  return (item.value?.tags??[]).filter(tag=>{
+    const value=tag.trim();
+    if(!value||value===category||seen.has(value))return false;
+    seen.add(value);
+    return true;
+  });
+});
 function durationLabel(ms:number){
   if(!ms)return "";
   const seconds=Math.floor(ms/1000),hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60),rest=seconds%60;
@@ -50,7 +76,7 @@ onScopeDispose(()=>relatedController?.abort());
         <aside class="public-detail-info">
           <h1>{{item.title}}</h1>
           <p v-if="item.description" class="public-detail-info__description">{{item.description}}</p>
-          <div class="public-detail-tags"><RouterLink :to="{name:'search',query:{category:item.category}}">{{item.category}}</RouterLink><span v-for="tag in item.tags" :key="tag">{{tag}}</span></div>
+          <div class="public-detail-tags"><RouterLink :to="{name:'search',query:{category:item.category}}">{{item.category}}</RouterLink><span v-for="tag in visibleTags" :key="tag">{{tag}}</span></div>
           <div class="public-detail-stats"><div><strong>{{item.assets.length}}</strong><span>文件</span></div><div><strong>{{videos.length}}</strong><span>视频</span></div><div><strong>{{images.length}}</strong><span>图片</span></div><div><strong>{{formatCount(item.views)}}</strong><span>浏览</span></div></div>
         </aside>
       </section>
@@ -65,11 +91,14 @@ onScopeDispose(()=>relatedController?.abort());
       </section>
       <section v-if="images.length" class="public-detail-section">
         <div class="public-detail-section__heading"><div><h2>图片画廊 <span>{{images.length}}</span></h2></div><small>选择图片查看大图</small></div>
-        <div class="public-photo-grid">
-          <button v-for="asset in visibleImages" :key="asset.id" class="public-photo-card" :aria-label="'查看图片 '+asset.name" @click="selected=asset">
-            <img v-if="asset.thumbnail_url&&!failedThumbnails.has(asset.id)" :src="asset.thumbnail_url" :alt="asset.name" loading="lazy" decoding="async" @error="failedThumbnails.add(asset.id)">
-            <div v-else class="public-card__placeholder"><span>F</span></div><span>{{asset.name}}</span>
-          </button>
+        <div class="public-photo-columns" :style="{ '--photo-column-count': photoColumnCount }">
+          <div v-for="(column,columnIndex) in photoColumns" :key="columnIndex" class="public-photo-column">
+            <button v-for="asset in column" :key="asset.id" class="public-photo-card" :aria-label="'查看图片 '+asset.name" @click="selected=asset">
+              <img v-if="asset.thumbnail_url&&!failedThumbnails.has(asset.id)" :src="asset.thumbnail_url" :alt="asset.name" :width="asset.width||undefined" :height="asset.height||undefined" loading="lazy" decoding="async" @error="failedThumbnails.add(asset.id)">
+              <div v-else class="public-photo-placeholder" :style="{ aspectRatio: asset.width>0&&asset.height>0 ? asset.width+' / '+asset.height : '4 / 3' }"><span>F</span></div>
+              <span>{{asset.name}}</span>
+            </button>
+          </div>
         </div>
       </section>
       <div v-if="shown<Math.max(videos.length,images.length)" class="public-load-more"><button class="public-button public-button--outline" @click="shown+=24">加载更多内容 ↓</button></div>
