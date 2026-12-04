@@ -1,0 +1,50 @@
+/* Design v2 — consolidated overrides loaded last (brand palette: crimson #b52b43 / wine / cream). */
+
+/* 1. Age gate: white text on crimson for contrast */
+.age-gate .public-button--accent{background:linear-gradient(110deg,#a51f39,#c34a5b);border-color:#b52b43;color:#fff;font-weight:700;box-shadow:0 8px 24px #b52b4340}
+.age-gate .public-button--accent:hover{background:linear-gradient(110deg,#bd2d49,#d45a69);border-color:#d45a69;color:#fff}
+.age-gate .public-button--quiet{color:#c9bfc9}
+
+/* 2. Home hero: shorter, brand-coloured, featured cover as background */
+.public-shell{--p-hero-height:250px}
+.public-shell .public-hero{border-color:#b52b4333;background:#1a0e13}
+.public-shell .public-hero__image{opacity:.9}
+.public-shell .public-hero__veil{background:linear-gradient(90deg,#10090df5 0%,#10090ddb 42%,#10090d8a 100%),linear-gradient(0deg,#2a0c16c9 0%,transparent 65%),linear-gradient(#5a142652,#5a142652)}
+.public-shell .public-hero--empty{background:radial-gradient(ellipse at 82% 18%,#7a2238 0%,transparent 52%),radial-gradient(ellipse at 15% 110%,#45142a 0%,transparent 58%),linear-gradient(135deg,#1d0f15,#13090d)}
+.public-shell .public-hero--empty:after{opacity:.22}
+.public-shell .public-hero__content{padding:22px 36px}
+.public-shell .public-hero__eyebrow{display:block;margin-bottom:10px;font-size:11px;letter-spacing:1.6px}
+.public-shell .public-hero h1{margin:0 0 14px;line-height:1.3;font-size:clamp(28px,3vw,40px)}
+.public-shell .public-hero__content>p{line-height:1.7;margin:0}
+.public-shell .public-hero__actions{margin-top:14px}
+@media(max-width:1080px){.public-shell{--p-hero-height:230px}}
+@media(max-width:760px){
+  .public-shell{--p-hero-height:190px}
+  .public-shell .public-hero__content{padding:20px 18px}
+  .public-shell .public-hero__veil{background:linear-gradient(0deg,#10090df2 0%,#10090dcc 55%,#10090d99 100%),linear-gradient(#5a142652,#5a142652)}
+  .public-shell .public-hero h1{margin-bottom:10px;font-size:clamp(25px,6.1vw,32px)}
+  .public-shell .public-hero__actions{margin-top:12px}
+}
+
+/* 3. Category tiles: brand-tinted covers, grid fits the item count */
+.public-shell .public-category-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.public-shell .public-category-tile{background:linear-gradient(135deg,#4a1a2a,#1c0f15);border-color:#b52b4333}
+.public-shell .public-category-tile img{opacity:.5;filter:grayscale(.55) sepia(.25) hue-rotate(-25deg) saturate(1.4)}
+.public-shell .public-category-tile__shade{background:linear-gradient(0deg,#2a0c16f0 0%,#3b142266 60%,transparent 100%)}
+.public-shell .public-category-tile:hover{border-color:#d78b8e99}
+.public-shell .public-category-placeholder{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+
+@media(max-width:760px){.public-shell .public-category-grid{grid-template-columns:none}}
+
+/* 4. Header: no 18+ badge; clear 44px mobile search target */
+.public-shell .public-header-search__icon{flex:none;display:block}
+.public-shell .public-header__actions{display:none}
+@media(min-width:761px){.public-shell .public-header__inner{grid-template-columns:auto 1fr minmax(190px,310px)}}
+@media(max-width:760px){
+  .public-shell .public-header__actions{display:flex;margin-left:auto}
+  .public-shell .public-icon-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-color:#b52b4366;background:#2a1219;color:#f7eee5}
+  .public-shell .public-icon-button[aria-expanded="true"]{background:#b52b43;border-color:#d45a69}
+}
+
+/* 5. Cards: titles wrap to two lines */
+.public-shell .public-card__title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;line-height:1.4}

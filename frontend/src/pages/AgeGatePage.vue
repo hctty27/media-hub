@@ -19,7 +19,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
     <section class="age-gate__card">
       <div class="age-gate__brand"><img src="/mp-symbol-transparent.webp" alt="MP Adult Media"></div>
       <div class="age-gate__rule"><span></span><b>18+</b><span></span></div>
-      <p class="age-gate__eyebrow">AGE-RESTRICTED CONTENT</p>
+      <p class="age-gate__eyebrow">年龄限制内容</p>
       <h1>这里的内容，<br><em>仅面向成年人。</em></h1>
       <p class="age-gate__description">本网站包含仅限成年用户访问的媒体内容。请确认你已达到所在地区的法定成年年龄，再继续访问。</p>
       <div class="age-gate__actions">
@@ -27,7 +27,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
         <button class="public-button public-button--quiet" type="button" :disabled="leaving" @click="leave">我未满 18 岁，离开网站</button>
       </div>
       <p class="age-gate__notice">年龄声明原型：当前仅在本浏览器中记录 30 天的自我声明，尚未接入第三方年龄核验服务，不代表已满足所有地区的法定年龄验证要求。</p>
-      <div class="age-gate__footer"><span>MP · PRIVATE BY DESIGN</span><span>CONTENT ACCESS · 18+</span></div>
+      <div class="age-gate__footer"><span>MP · 隐私优先</span><span>仅限成年人访问 · 18+</span></div>
     </section>
   </main>
 </template>
