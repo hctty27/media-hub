@@ -536,3 +536,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .public-shell .public-sort select{max-width:128px}
 }
 @media(hover:none){.public-shell .public-card:hover,.public-shell .public-category-tile:hover,.public-shell .public-button:hover{transform:none}.public-shell .public-card:hover .public-card__poster>img{transform:none}}
+.public-refreshable{transition:opacity .15s}
+.public-refreshable.is-refreshing{opacity:.55;pointer-events:none}

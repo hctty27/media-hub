@@ -10,8 +10,10 @@ import RequestState from "../components/RequestState.vue";
 const {data:latest,loading,error,reload}=useRequest(signal=>getResources({sort:"new",limit:24},signal));
 const {data:categories,loading:categoryLoading,error:categoryError,reload:reloadCategories}=useRequest(getCategories);
 const {data:popularPage,loading:popularLoading,error:popularError,reload:reloadPopular}=useRequest(signal=>getResources({sort:"popular",limit:8},signal));
+// Featured items come from their own query so older featured resources are not lost behind the latest 24.
+const {data:featuredPage,loading:featuredLoading,reload:reloadFeatured}=useRequest(signal=>getResources({featured:true,sort:"new",limit:8},signal));
 const items=computed(()=>latest.value?.items??[]);
-const featured=computed(()=>items.value.filter(item=>item.featured));
+const featured=computed(()=>featuredPage.value?.items??[]);
 const hero=computed(()=>featured.value[0]??items.value[0]);
 const heroFailed=ref(false);
 watch(()=>hero.value?.cover_url,()=>{heroFailed.value=false});
@@ -23,12 +25,13 @@ function loadHome(){
   void reload();
   void reloadCategories();
   void reloadPopular();
+  void reloadFeatured();
 }
 loadHome();
 </script>
 <template>
   <main class="public-container public-home">
-    <div v-if="loading" class="public-hero-placeholder" role="status" aria-label="正在载入首页"></div>
+    <div v-if="loading||featuredLoading" class="public-hero-placeholder" role="status" aria-label="正在载入首页"></div>
     <RequestState v-else :loading="false" :error="error" @retry="reload">
       <section v-if="latest" class="public-hero" :class="{'public-hero--empty':!hero?.cover_url||heroFailed}">
         <img v-if="hero?.cover_url&&!heroFailed" class="public-hero__image" :src="hero.cover_url" alt="" fetchpriority="high" decoding="async" @error="heroFailed=true">
