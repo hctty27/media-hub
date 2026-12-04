@@ -333,15 +333,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .age-gate__brand>span:last-child small{margin-top:4px;color:#8d818e;font-size:8px;letter-spacing:1.4px}
 .age-gate__rule{display:flex;align-items:center;gap:12px;margin-bottom:26px}
 .age-gate__rule span{height:1px;flex:1;background:#ffffff25}
-.age-gate__rule b{color:#e1b4c6;font-size:11px;letter-spacing:2px}
-.age-gate__eyebrow{color:#c99bad;font-size:8px;font-weight:700;letter-spacing:2px}
+.age-gate__rule b{color:#e1b4c6;font-size:13px;letter-spacing:2px}
+.age-gate__eyebrow{color:#c99bad;font-size:11px;font-weight:700;letter-spacing:2px}
 .age-gate h1{margin:13px 0;font-family:Georgia,"Noto Serif SC",serif;font-size:clamp(34px,6vw,47px);font-weight:500;line-height:1.25}
 .age-gate h1 em{color:#dca9bd;font-style:normal}
-.age-gate__description{color:#b1a6b3;font-size:12px;line-height:1.9}
+.age-gate__description{color:#b1a6b3;font-size:14px;line-height:1.9}
 .age-gate__actions{display:grid;gap:9px;margin-top:26px}
-.age-gate__actions .public-button{width:100%;min-height:47px}
-.age-gate__notice{margin:23px 0 0;padding-top:16px;border-top:1px solid #ffffff18;color:#827785;font-size:9px;line-height:1.8}
-.age-gate__footer{display:flex;justify-content:space-between;gap:12px;margin-top:25px;color:#706775;font-size:7px;letter-spacing:1.2px}
+.age-gate__actions .public-button{width:100%;min-height:48px;font-size:14px;line-height:1.4;padding-block:10px;text-align:center}
+.age-gate__notice{margin:23px 0 0;padding-top:16px;border-top:1px solid #ffffff18;color:#a59aa8;font-size:13px;line-height:1.8}
+.age-gate__footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:25px;color:#8d8291;font-size:11px;letter-spacing:1px}
 @media(max-width:1080px){
   .public-header__inner{grid-template-columns:auto 1fr minmax(175px,250px) auto;gap:18px}
   .public-grid,.public-grid--wide,.public-grid--compact{grid-template-columns:repeat(3,minmax(0,1fr))}
