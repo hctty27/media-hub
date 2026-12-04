@@ -352,7 +352,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .public-header__inner{width:92%;height:65px;display:flex;gap:14px}
   .public-brand-mark{width:34px;height:34px}
   .public-brand-copy strong{font-size:17px}
-  .public-nav,.public-header-search{display:none}
+  .public-header-search{display:none}
   .public-header__actions{margin-left:auto;gap:8px}
   .public-icon-button{display:block;width:44px;height:44px}
   .public-mobile-search-panel{display:flex;gap:8px;padding:10px 4%;border-top:1px solid #ffffff12;background:#100e13}
@@ -497,6 +497,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .public-shell{--p-hero-height:200px;--p-content-gap:22px}
   .public-shell .public-container,.public-shell .public-footer,.public-shell .public-header__inner{width:auto;margin-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
   .public-shell .public-header__inner{height:56px}
+  .public-shell .public-header__inner{gap:10px}
+  .public-shell .public-nav{gap:14px;min-width:0;margin-left:2px}
+  .public-shell .public-nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 2px;font-size:13px;white-space:nowrap}
+  .public-shell .public-nav a.is-active:after{bottom:6px}
   .public-shell .public-home{padding-top:10px}
   .public-shell .public-hero__content{width:100%;padding:20px}
   .public-shell .public-hero h1{font-size:clamp(25px,6.1vw,34px)}
@@ -522,6 +526,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .public-category-placeholder span:nth-child(n+4){display:none}
 }
 @media(max-width:360px){
+  .public-shell .public-header__inner{gap:6px}
+  .public-shell .public-nav{gap:8px}
+  .public-shell .public-nav a{font-size:12px}
   .public-shell .public-hero__content{padding:15px}
   .public-shell .public-card__body{padding:6px}
   .public-shell .public-card__meta{gap:4px}
