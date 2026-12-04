@@ -1,4 +1,5 @@
 import { createRouter,createWebHistory,type RouteRecordRaw } from "vue-router";
+import { hasAgeConsent } from "../utils/ageConsent";
 const routes:RouteRecordRaw[]=[
   {path:"/",name:"home",component:()=>import("../pages/HomePage.vue")},
   // Legacy bookmarks resolve to the unified catalog, not separate media pages.
@@ -17,7 +18,7 @@ export const router=createRouter({
 });
 router.beforeEach(to=>{
   if(to.name==="age-check"||to.name==="admin")return true;
-  try{if(window.sessionStorage.getItem("frame-age-confirmed")==="yes")return true}catch{/* Fail closed if session storage is unavailable. */}
+  if(hasAgeConsent())return true;
   return {name:"age-check",query:{redirect:to.fullPath}};
 });
 router.afterEach(to=>{

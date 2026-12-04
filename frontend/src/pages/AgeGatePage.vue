@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { saveAgeConsent } from "../utils/ageConsent";
 const route=useRoute();
 const router=useRouter();
 const leaving=ref(false);
 function enter(){
-  try{window.sessionStorage.setItem("frame-age-confirmed","yes")}catch{/* Ask again when session storage is unavailable. */}
+  saveAgeConsent();
   const requested=typeof route.query.redirect==="string"?route.query.redirect:"/";
   const destination=requested.startsWith("/")&&!requested.startsWith("//")?requested:"/";
   void router.replace(destination);
@@ -25,7 +26,7 @@ function leave(){leaving.value=true;window.location.replace("https://www.google.
         <button class="public-button public-button--accent" type="button" @click="enter">我已达到所在地区法定成年年龄，继续 <span aria-hidden="true">→</span></button>
         <button class="public-button public-button--quiet" type="button" :disabled="leaving" @click="leave">我未满 18 岁，离开网站</button>
       </div>
-      <p class="age-gate__notice">年龄声明原型：当前仅记录本次浏览会话的自我声明，尚未接入第三方年龄核验服务，不代表已满足所有地区的法定年龄验证要求。</p>
+      <p class="age-gate__notice">年龄声明原型：当前仅在本浏览器中记录 30 天的自我声明，尚未接入第三方年龄核验服务，不代表已满足所有地区的法定年龄验证要求。</p>
       <div class="age-gate__footer"><span>MP · PRIVATE BY DESIGN</span><span>CONTENT ACCESS · 18+</span></div>
     </section>
   </main>
