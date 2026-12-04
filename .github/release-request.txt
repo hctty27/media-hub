@@ -1,2 +1,2 @@
-Release frontend UX and performance optimizations (#29)
-Source: 875c6f56df201d19fd23211d1f2ada65ddbbe48b
+Release design refresh v2 (#30)
+Source: 0bba0d372a6568d6802780b88ac3911fef04c370
