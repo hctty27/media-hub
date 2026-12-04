@@ -5,10 +5,10 @@ export async function getCategories(signal?: AbortSignal): Promise<string[]> {
   const data = await apiRequest<{ items: string[] }>("/api/public/categories", { signal });
   return data.items ?? [];
 }
-export function getResources(filters: { q?: string; category?: string; kind?: ResourceKind; sort?: ResourceSort; limit?: number; offset?: number } = {}, signal?: AbortSignal): Promise<ResourcePage> {
+export function getResources(filters: { q?: string; category?: string; kind?: ResourceKind; featured?: boolean; sort?: ResourceSort; limit?: number; offset?: number } = {}, signal?: AbortSignal): Promise<ResourcePage> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries({ limit: 24, offset: 0, ...filters })) {
-    if (value !== undefined && value !== "") query.set(key, String(value));
+    if (value !== undefined && value !== "" && value !== false) query.set(key, String(value));
   }
   return apiRequest<ResourcePage>("/api/public/resources?" + query.toString(), { signal });
 }

@@ -50,6 +50,14 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	var list struct{Items []ResourceCard;Total int}
 	responseJSON(t,frontendRequest(h,"GET","/api/public/resources?kind=image&q="+url.QueryEscape("测试 <资源>"),"",nil),&list)
 	if list.Total<1 {t.Fatal("resource search returned no results")}
+	// The featured filter must exclude non-featured resources and include them once featured.
+	var featuredList struct{Items []ResourceCard;Total int}
+	responseJSON(t,frontendRequest(h,"GET","/api/public/resources?featured=true&q="+url.QueryEscape("测试 <资源>"),"",nil),&featuredList)
+	if featuredList.Total!=0 || len(featuredList.Items)!=0 {t.Fatal("featured=true must not return non-featured resources")}
+	if _,err:=a.db.Exec(ctx,`UPDATE resources SET featured=true WHERE id=$1`,id);err!=nil{t.Fatal(err)}
+	responseJSON(t,frontendRequest(h,"GET","/api/public/resources?featured=true&q="+url.QueryEscape("测试 <资源>"),"",nil),&featuredList)
+	if featuredList.Total!=1 || len(featuredList.Items)!=1 || featuredList.Items[0].ID!=id {t.Fatalf("featured=true must return the featured resource: %+v",featuredList)}
+	if _,err:=a.db.Exec(ctx,`UPDATE resources SET featured=false WHERE id=$1`,id);err!=nil{t.Fatal(err)}
 	w=frontendRequest(h,"GET","/sitemap.xml","",nil)
 	if w.Code!=http.StatusGone || strings.Contains(w.Body.String(),slug) { t.Fatal("sitemap must be disabled for the non-indexed public site") }
 	w=frontendRequest(h,"POST","/api/admin/login",`{"password":"mediahub-integration-password"}`,nil)

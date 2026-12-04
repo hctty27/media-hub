@@ -1,4 +1,5 @@
 import { createRouter,createWebHistory,type RouteRecordRaw } from "vue-router";
+import { hasAgeConsent } from "../utils/ageConsent";
 const routes:RouteRecordRaw[]=[
   {path:"/",name:"home",component:()=>import("../pages/HomePage.vue")},
   // Legacy bookmarks resolve to the unified catalog, not separate media pages.
@@ -17,12 +18,12 @@ export const router=createRouter({
 });
 router.beforeEach(to=>{
   if(to.name==="age-check"||to.name==="admin")return true;
-  try{if(window.sessionStorage.getItem("frame-age-confirmed")==="yes")return true}catch{/* Fail closed if session storage is unavailable. */}
+  if(hasAgeConsent())return true;
   return {name:"age-check",query:{redirect:to.fullPath}};
 });
 router.afterEach(to=>{
   const titles:Record<string,string>={
-    home:"MP 18+ — Adult Media",
+    home:"MP 18+ — 成人媒体",
     search:"搜索内容 — MP 18+",admin:"管理后台 — MP 18+","age-check":"年龄访问确认 — MP 18+",
     "resource-detail":"成人媒体合集 — MP 18+","not-found":"页面不存在 — MP 18+",
   };

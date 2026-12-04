@@ -22,7 +22,7 @@ func TestFrontendRoutes(t *testing.T) {
 	a := &App{mux: http.NewServeMux()}
 	a.routes()
 	h := a.Handler()
-	for _, target := range []string{"/", "/search?q=mountain", "/admin", "/admin/"} {
+	for _, target := range []string{"/", "/search?q=mountain", "/age-check", "/age-check?redirect=%2Fsearch", "/admin", "/admin/"} {
 		t.Run(target, func(t *testing.T) {
 			w := frontendRequest(h, "GET", target, "", nil)
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `id="app"`) || !strings.Contains(w.Body.String(), `/assets/`) || strings.Contains(w.Body.String(), "{{PAGE_") {
@@ -41,7 +41,9 @@ func TestFrontendRoutes(t *testing.T) {
 			}
 		}
 	}
-	w := frontendRequest(h, "GET", "/admin", "", nil)
+	w := frontendRequest(h, "GET", "/age-check", "", nil)
+	if !strings.Contains(w.Body.String(), "年龄访问确认") { t.Fatal("age-check page title missing") }
+	w = frontendRequest(h, "GET", "/admin", "", nil)
 	if !strings.Contains(w.Header().Get("Cache-Control"), "no-store") || w.Header().Get("X-Robots-Tag") != "noindex" { t.Fatal("admin page cache or indexing policy incorrect") }
 	for _, target := range []string{"/assets/missing.js", "/api/missing", "/api/admin/unknown", "/unknown", "/admin/unknown", "/styles.css", "/app.js", "/schema.sql", "/assets/", "/web/dist/index.html"} {
 		w := frontendRequest(h, "GET", target, "", nil)
@@ -83,6 +85,18 @@ func TestEmbeddedViteAssets(t *testing.T) {
 		cached := httptest.NewRecorder();h.ServeHTTP(cached,r)
 		if cached.Code != http.StatusNotModified { t.Fatalf("ETag validation failed: %d",cached.Code) }
 	}
+	// Self-hosted fonts are referenced from the hashed CSS and must be served as immutable font/woff2.
+	cssLink := regexp.MustCompile(`href="(/assets/[^"]+\.css)"`).FindStringSubmatch(index)
+	if cssLink == nil { t.Fatal("missing CSS link") }
+	css := frontendRequest(h, "GET", cssLink[1], "", nil).Body.String()
+	fonts := regexp.MustCompile(`url\((/assets/[^)]+\.woff2)\)`).FindAllStringSubmatch(css, -1)
+	if len(fonts) == 0 { t.Fatal("no self-hosted woff2 fonts referenced by CSS") }
+	for _, font := range fonts {
+		w := frontendRequest(h, "GET", font[1], "", nil)
+		if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("invalid font asset %s: %d %q", font[1], w.Code, w.Header().Get("Content-Type"))
+		}
+	}
 	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/mp-symbol.webp", "/mp-symbol-transparent.webp", "/18-plus.svg"} {
 		w := frontendRequest(h, "GET", asset, "", nil)
 		wantType := "image/svg+xml"
@@ -116,4 +130,23 @@ func responseJSON(t *testing.T, w *httptest.ResponseRecorder, target any) {
 	t.Helper()
 	if w.Code != http.StatusOK { t.Fatalf("HTTP %d: %s",w.Code,w.Body.String()) }
 	if err := json.Unmarshal(w.Body.Bytes(),target); err != nil { t.Fatal(err) }
+}
+
+func TestFrontendHeadTags(t *testing.T) {
+	a := &App{mux: http.NewServeMux()}
+	a.routes()
+	h := a.Handler()
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Host = "mp.hcsi.cc"
+	r.Header.Set("CF-Connecting-IP", "203.0.113.7")
+	r.Header.Set("CF-Ray", "abc-LAX")
+	r.Header.Set("X-Forwarded-Proto", "https")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+	for _, want := range []string{`property="og:image" content="https://mp.hcsi.cc/mp-symbol.webp"`, `property="og:locale" content="zh_CN"`, `href="/favicon.svg"`, `<html lang="zh-CN">`, "<title>MP 18+ — 成人媒体</title>"} {
+		if !strings.Contains(body, want) { t.Errorf("missing %q in head", want) }
+	}
+	if strings.Contains(body, "{{PAGE_") { t.Fatal("unreplaced placeholder") }
+	if w.Header().Get("X-Robots-Tag") == "" { t.Fatal("noindex header must stay") }
 }

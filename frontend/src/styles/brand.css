@@ -12,19 +12,6 @@
   --p-warm: #c98a73;
   background: var(--p-bg);
 }
-.public-shell .public-brand-mark,
-.age-gate .public-brand-mark {
-  width: 40px; height: 40px; border: 1px solid #ffffff2a; border-radius: 12px;
-  background: linear-gradient(135deg, #a21f3b 0%, #a855f7 52%, #d946ef 100%);
-  color: #fff; display: grid; place-items: center; font-family: "DM Sans", system-ui, sans-serif;
-  font-size: 14px; font-weight: 850; letter-spacing: -1.1px; box-shadow: 0 7px 26px #b52b4333;
-}
-.public-shell .public-brand-copy strong {
-  font-family: "DM Sans", system-ui, sans-serif; font-size: 20px; font-weight: 850; letter-spacing: 2.2px;
-}
-.public-shell .public-brand-copy small {
-  display: block; margin-top: 4px; color: #9186a4; font-size: 8px; font-weight: 650; letter-spacing: 1.55px;
-}
 .public-shell .public-nav a:hover,.public-shell .public-nav a.is-active { color: #f4edff; }
 .public-shell .public-nav a.is-active:after { background: var(--p-accent); }
 .public-shell .public-hero--empty {
@@ -43,8 +30,7 @@
   box-shadow: 0 8px 24px #b52b432b;
 }
 .public-shell .public-button--accent:hover { background: linear-gradient(110deg, #c33b52, #d05b6b); border-color: #e3a0a4; color: #fff; }
-.public-shell .public-section-heading__eyebrow,.public-shell .public-eyebrow,.public-shell .public-results-query,
-.public-shell .public-clear-filter,.public-shell .public-category-tile__arrow,.public-shell .public-detail-section__heading h2 span { color: #bba5fa; }
+.public-shell .public-section-heading__eyebrow,.public-shell .public-results-query,.public-shell .public-clear-filter,.public-shell .public-category-tile__arrow,.public-shell .public-detail-section__heading h2 span{ color: #bba5fa; }
 .public-shell .public-card:hover { border-color: #b52b4388; }
 .public-shell .public-card__category { color: #f0d7c2; }
 .public-shell .public-card__placeholder { background: radial-gradient(ellipse at 50% 40%, #4a202b, #211419 68%); color: #f0d7c2; }
@@ -54,20 +40,14 @@
 .public-shell .public-breadcrumb a:hover,.public-shell .public-back-link:hover,.public-shell .public-detail-section__heading > a:hover { color: #f0d7c2; }
 .public-shell .public-detail-tags > * { color: #f0d7c2; }
 .public-shell .public-detail-tags > *:first-child { border-color: #b52b4355; background: #351a22; }
-.public-shell .public-footer__brand .public-brand-mark { width: 30px; height: 30px; font-size: 11px; }
-.public-shell .public-footer__brand strong { font-family: "DM Sans", system-ui, sans-serif; font-size: 13px; font-weight: 850; letter-spacing: 2px; }
+.public-shell .public-footer__brand strong { font-family: var(--font-sans); font-size: 13px; font-weight: 850; letter-spacing: 2px; }
 .public-shell .public-footer__brand small { display: block; margin-top: 3px; color: #81768f; font-size: 7px; letter-spacing: 1.2px; }
 .age-gate { --p-accent: #b52b43; background: radial-gradient(ellipse at 50% 0%, #4b1d29 0%, transparent 49%), #10090d; }
 .age-gate__rule b,.age-gate__eyebrow,.age-gate h1 em { color: #f0d7c2; }
-.age-gate__brand .public-brand-mark { flex: 0 0 40px; }
 .admin-v2.admin-v2 { --accent: #8b1e35; --accent2: #a21f3b; }
 .admin-v2.admin-v2[data-theme="dark"] { --accent: #b52b43; --accent2: #b52b43; }
 @media (prefers-color-scheme: dark) {
   .admin-v2.admin-v2[data-theme="system"] { --accent: #b52b43; --accent2: #b52b43; }
-}
-.admin-v2.admin-v2 .admin-brand-mark {
-  border: 1px solid #b52b4355; border-radius: 11px; background: linear-gradient(135deg, #a21f3b, #c04458);
-  color: #fff; font-size: 13px; font-weight: 850; letter-spacing: -1px; box-shadow: 0 5px 18px #b52b432b;
 }
 .admin-v2.admin-v2 .admin-login-brand strong { letter-spacing: 1.8px; }
 .admin-v2.admin-v2 .btn-primary { color: #fff; }
@@ -87,9 +67,7 @@
   background:radial-gradient(ellipse at 78% 25%,#5a1d2d 0%,transparent 39%),
              radial-gradient(ellipse at 52% 100%,#32171e 0%,transparent 50%),#171014;
 }
-.public-shell .public-hero__eyebrow,.public-shell .public-section-heading__eyebrow,
-.public-shell .public-eyebrow,.public-shell .public-results-query,.public-shell .public-clear-filter,
-.public-shell .public-category-tile__arrow,.public-shell .public-detail-section__heading h2 span { color:#d78b8e; }
+.public-shell .public-hero__eyebrow,.public-shell .public-section-heading__eyebrow,.public-shell .public-results-query,.public-shell .public-clear-filter,.public-shell .public-category-tile__arrow,.public-shell .public-detail-section__heading h2 span{ color:#d78b8e; }
 .public-shell .public-hero h1 em,.public-shell .public-page-heading h1 span { color:#f0d7c2; }
 .public-shell .public-button--accent {
   background:linear-gradient(110deg,#a51f39,#c34a5b); border-color:#b52b43; color:#fff7ef;

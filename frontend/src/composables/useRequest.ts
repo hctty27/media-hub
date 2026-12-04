@@ -1,6 +1,10 @@
 import { ref, shallowRef, onScopeDispose } from "vue";
 
-export function useRequest<T>(loader: (signal: AbortSignal) => Promise<T>) {
+/**
+ * `keepPrevious`: keep showing the previous result while a reload is in flight (e.g. pagination),
+ * instead of resetting to null and flashing the loading skeleton.
+ */
+export function useRequest<T>(loader: (signal: AbortSignal) => Promise<T>, options: { keepPrevious?: boolean } = {}) {
   const data = shallowRef<T | null>(null);
   const loading = ref(false);
   const error = ref("");
@@ -11,12 +15,12 @@ export function useRequest<T>(loader: (signal: AbortSignal) => Promise<T>) {
     current = controller;
     loading.value = true;
     error.value = "";
-    data.value = null;
+    if (!options.keepPrevious) data.value = null;
     try {
       const value = await loader(controller.signal);
       if (current === controller && !controller.signal.aborted) data.value = value;
     } catch (e) {
-      if (current === controller && !controller.signal.aborted) error.value = e instanceof Error ? e.message : "请求失败";
+      if (current === controller && !controller.signal.aborted) { error.value = e instanceof Error ? e.message : "请求失败"; data.value = null; }
     } finally {
       if (current === controller) loading.value = false;
     }
