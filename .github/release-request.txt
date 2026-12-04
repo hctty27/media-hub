@@ -1,2 +1,2 @@
-Release admin mobile workspace and private resource previews (#28)
-Source: 01f01028c1f98788ff59a6c1fc250c19860ab72d
+Release frontend UX and performance optimizations (#29)
+Source: 875c6f56df201d19fd23211d1f2ada65ddbbe48b
