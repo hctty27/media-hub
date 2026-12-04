@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const frontendTitle = "MP 18+ — Adult Media"
+const frontendTitle = "MP 18+ — 成人媒体"
 const frontendDescription = "MP 18+ 是一个面向成年用户的私密媒体平台，提供图片与视频内容的发现和浏览体验。尊重隐私、授权与内容安全。"
 
 func renderFrontendHTML(content []byte, title, description string) string {
@@ -126,7 +126,10 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write([]byte(renderFrontendHTML(content, title, description)))
+		page := renderFrontendHTML(content, title, description)
+		// Origin comes from the validated Host/Cloudflare headers only (see publicOrigin); empty means a relative URL.
+		page = strings.ReplaceAll(page, "{{PAGE_ORIGIN}}", html.EscapeString(a.baseURL(r)))
+		_, _ = w.Write([]byte(page))
 	}
 }
 

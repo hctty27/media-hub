@@ -131,3 +131,22 @@ func responseJSON(t *testing.T, w *httptest.ResponseRecorder, target any) {
 	if w.Code != http.StatusOK { t.Fatalf("HTTP %d: %s",w.Code,w.Body.String()) }
 	if err := json.Unmarshal(w.Body.Bytes(),target); err != nil { t.Fatal(err) }
 }
+
+func TestFrontendHeadTags(t *testing.T) {
+	a := &App{mux: http.NewServeMux()}
+	a.routes()
+	h := a.Handler()
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Host = "mp.hcsi.cc"
+	r.Header.Set("CF-Connecting-IP", "203.0.113.7")
+	r.Header.Set("CF-Ray", "abc-LAX")
+	r.Header.Set("X-Forwarded-Proto", "https")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+	for _, want := range []string{`property="og:image" content="https://mp.hcsi.cc/mp-symbol.webp"`, `property="og:locale" content="zh_CN"`, `href="/favicon.svg"`, `<html lang="zh-CN">`, "<title>MP 18+ — 成人媒体</title>"} {
+		if !strings.Contains(body, want) { t.Errorf("missing %q in head", want) }
+	}
+	if strings.Contains(body, "{{PAGE_") { t.Fatal("unreplaced placeholder") }
+	if w.Header().Get("X-Robots-Tag") == "" { t.Fatal("noindex header must stay") }
+}
