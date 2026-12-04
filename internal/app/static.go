@@ -57,6 +57,8 @@ func (a *App) frontendAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 	case ".webp":
 		w.Header().Set("Content-Type", "image/webp")
+	case ".woff2":
+		w.Header().Set("Content-Type", "font/woff2")
 	default:
 		if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
 			w.Header().Set("Content-Type", ct)

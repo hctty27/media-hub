@@ -16,11 +16,11 @@
 .age-gate .public-brand-mark {
   width: 40px; height: 40px; border: 1px solid #ffffff2a; border-radius: 12px;
   background: linear-gradient(135deg, #a21f3b 0%, #a855f7 52%, #d946ef 100%);
-  color: #fff; display: grid; place-items: center; font-family: "DM Sans", system-ui, sans-serif;
+  color: #fff; display: grid; place-items: center; font-family: var(--font-sans);
   font-size: 14px; font-weight: 850; letter-spacing: -1.1px; box-shadow: 0 7px 26px #b52b4333;
 }
 .public-shell .public-brand-copy strong {
-  font-family: "DM Sans", system-ui, sans-serif; font-size: 20px; font-weight: 850; letter-spacing: 2.2px;
+  font-family: var(--font-sans); font-size: 20px; font-weight: 850; letter-spacing: 2.2px;
 }
 .public-shell .public-brand-copy small {
   display: block; margin-top: 4px; color: #9186a4; font-size: 8px; font-weight: 650; letter-spacing: 1.55px;
@@ -55,7 +55,7 @@
 .public-shell .public-detail-tags > * { color: #f0d7c2; }
 .public-shell .public-detail-tags > *:first-child { border-color: #b52b4355; background: #351a22; }
 .public-shell .public-footer__brand .public-brand-mark { width: 30px; height: 30px; font-size: 11px; }
-.public-shell .public-footer__brand strong { font-family: "DM Sans", system-ui, sans-serif; font-size: 13px; font-weight: 850; letter-spacing: 2px; }
+.public-shell .public-footer__brand strong { font-family: var(--font-sans); font-size: 13px; font-weight: 850; letter-spacing: 2px; }
 .public-shell .public-footer__brand small { display: block; margin-top: 3px; color: #81768f; font-size: 7px; letter-spacing: 1.2px; }
 .age-gate { --p-accent: #b52b43; background: radial-gradient(ellipse at 50% 0%, #4b1d29 0%, transparent 49%), #10090d; }
 .age-gate__rule b,.age-gate__eyebrow,.age-gate h1 em { color: #f0d7c2; }

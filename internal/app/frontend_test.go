@@ -85,6 +85,18 @@ func TestEmbeddedViteAssets(t *testing.T) {
 		cached := httptest.NewRecorder();h.ServeHTTP(cached,r)
 		if cached.Code != http.StatusNotModified { t.Fatalf("ETag validation failed: %d",cached.Code) }
 	}
+	// Self-hosted fonts are referenced from the hashed CSS and must be served as immutable font/woff2.
+	cssLink := regexp.MustCompile(`href="(/assets/[^"]+\.css)"`).FindStringSubmatch(index)
+	if cssLink == nil { t.Fatal("missing CSS link") }
+	css := frontendRequest(h, "GET", cssLink[1], "", nil).Body.String()
+	fonts := regexp.MustCompile(`url\((/assets/[^)]+\.woff2)\)`).FindAllStringSubmatch(css, -1)
+	if len(fonts) == 0 { t.Fatal("no self-hosted woff2 fonts referenced by CSS") }
+	for _, font := range fonts {
+		w := frontendRequest(h, "GET", font[1], "", nil)
+		if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("invalid font asset %s: %d %q", font[1], w.Code, w.Header().Get("Content-Type"))
+		}
+	}
 	for _, asset := range []string{"/favicon.svg", "/mp-logo.webp", "/mp-icon.webp", "/mp-symbol.webp", "/mp-symbol-transparent.webp", "/18-plus.svg"} {
 		w := frontendRequest(h, "GET", asset, "", nil)
 		wantType := "image/svg+xml"
