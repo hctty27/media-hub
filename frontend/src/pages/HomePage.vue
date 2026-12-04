@@ -14,7 +14,8 @@ const {data:popularPage,loading:popularLoading,error:popularError,reload:reloadP
 const {data:featuredPage,loading:featuredLoading,reload:reloadFeatured}=useRequest(signal=>getResources({featured:true,sort:"new",limit:8},signal));
 const items=computed(()=>latest.value?.items??[]);
 const featured=computed(()=>featuredPage.value?.items??[]);
-const hero=computed(()=>featured.value[0]??items.value[0]);
+// Hero background is a featured item's cover; without one the hero falls back to the brand gradient.
+const hero=computed(()=>featured.value.find(item=>item.cover_url));
 const heroFailed=ref(false);
 watch(()=>hero.value?.cover_url,()=>{heroFailed.value=false});
 const popular=computed(()=>popularPage.value?.items??[]);
@@ -37,7 +38,7 @@ loadHome();
         <img v-if="hero?.cover_url&&!heroFailed" class="public-hero__image" :src="hero.cover_url" alt="" fetchpriority="high" decoding="async" @error="heroFailed=true">
         <div class="public-hero__veil"></div>
         <div class="public-hero__content">
-          <span class="public-hero__eyebrow">MP / ADULT MEDIA · 18+</span>
+          <span class="public-hero__eyebrow">MP · 成人媒体 · 18+</span>
           <h1>探索私密影像，<br><em>发现更多精彩。</em></h1>
           <p>专为成年用户打造的图片与视频内容空间，尊重隐私、授权与内容安全。</p>
           <div class="public-hero__actions"><RouterLink class="public-button public-button--accent" to="/search">探索全部内容 <span aria-hidden="true">↗</span></RouterLink></div>
