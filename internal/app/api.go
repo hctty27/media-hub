@@ -93,6 +93,7 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := r.URL.Query().Get("kind")
 	if kind != "image" && kind != "video" { kind = "" }
+	featuredOnly := r.URL.Query().Get("featured") == "true"
 	sql := fmt.Sprintf(`
 		SELECT %s
 		FROM resources r %s
@@ -100,10 +101,11 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 		  AND ($1='' OR r.category=$1)
 		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%')
 		  AND ($5='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $5||'/%%'))
+		  AND (NOT $6::boolean OR r.featured)
 		ORDER BY %s, r.id
 		LIMIT $3 OFFSET $4
 	`, resourceSelectColumns, resourceStatsJoin, order)
-	rows, err := a.db.Query(r.Context(), sql, category, query, limit, offset, kind)
+	rows, err := a.db.Query(r.Context(), sql, category, query, limit, offset, kind, featuredOnly)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load resources")
 		return
@@ -126,7 +128,8 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 		WHERE published=true AND ($1='' OR category=$1)
 		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%')
 	  AND ($3='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $3||'/%'))
-	`, category, query, kind).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
+	  AND (NOT $4::boolean OR featured)
+	`, category, query, kind, featuredOnly).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
 }
 
