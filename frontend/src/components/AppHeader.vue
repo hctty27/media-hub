@@ -25,13 +25,12 @@ function search() {
         <RouterLink to="/search" active-class="is-active">全部资源</RouterLink>
       </nav>
       <form class="public-header-search" role="search" @submit.prevent="search">
-        <span aria-hidden="true">⌕</span>
+        <svg class="public-header-search__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
         <input v-model="query" type="search" placeholder="搜索内容、分类…" aria-label="搜索内容">
         <button class="public-header-search-submit" type="submit" aria-label="提交搜索">搜索</button>
       </form>
       <div class="public-header__actions">
-        <img class="public-age-pill-icon" src="/18-plus.svg" alt="18+">
-        <button class="public-icon-button public-mobile-search" type="button" aria-label="打开搜索" :aria-expanded="mobileSearchOpen" @click="mobileSearchOpen=!mobileSearchOpen">⌕</button>
+        <button class="public-icon-button public-mobile-search" type="button" aria-label="打开搜索" :aria-expanded="mobileSearchOpen" @click="mobileSearchOpen=!mobileSearchOpen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
       </div>
     </div>
     <form v-if="mobileSearchOpen" class="public-mobile-search-panel" role="search" @submit.prevent="search">
