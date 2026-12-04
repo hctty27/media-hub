@@ -113,6 +113,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /robots.txt", a.robots)
 	a.mux.HandleFunc("GET /{$}", a.spa)
 	a.mux.HandleFunc("GET /search", a.spa)
+	a.mux.HandleFunc("GET /age-check", a.spa)
 	a.mux.HandleFunc("GET /favicon.svg", a.frontendAsset)
 	a.mux.HandleFunc("GET /mp-logo.webp", a.frontendAsset)
 	a.mux.HandleFunc("GET /mp-icon.webp", a.frontendAsset)

@@ -91,6 +91,8 @@ func (a *App) spa(w http.ResponseWriter, r *http.Request) {
 	case "/search":
 		title = "搜索内容 — MP 18+"
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
+	case "/age-check":
+		title = "年龄访问确认 — MP 18+"
 	case "/admin", "/admin/":
 		title = "管理后台 — MP 18+"
 		w.Header().Set("X-Robots-Tag", "noindex")

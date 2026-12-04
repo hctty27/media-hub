@@ -22,7 +22,7 @@ func TestFrontendRoutes(t *testing.T) {
 	a := &App{mux: http.NewServeMux()}
 	a.routes()
 	h := a.Handler()
-	for _, target := range []string{"/", "/search?q=mountain", "/admin", "/admin/"} {
+	for _, target := range []string{"/", "/search?q=mountain", "/age-check", "/age-check?redirect=%2Fsearch", "/admin", "/admin/"} {
 		t.Run(target, func(t *testing.T) {
 			w := frontendRequest(h, "GET", target, "", nil)
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `id="app"`) || !strings.Contains(w.Body.String(), `/assets/`) || strings.Contains(w.Body.String(), "{{PAGE_") {
@@ -41,7 +41,9 @@ func TestFrontendRoutes(t *testing.T) {
 			}
 		}
 	}
-	w := frontendRequest(h, "GET", "/admin", "", nil)
+	w := frontendRequest(h, "GET", "/age-check", "", nil)
+	if !strings.Contains(w.Body.String(), "年龄访问确认") { t.Fatal("age-check page title missing") }
+	w = frontendRequest(h, "GET", "/admin", "", nil)
 	if !strings.Contains(w.Header().Get("Cache-Control"), "no-store") || w.Header().Get("X-Robots-Tag") != "noindex" { t.Fatal("admin page cache or indexing policy incorrect") }
 	for _, target := range []string{"/assets/missing.js", "/api/missing", "/api/admin/unknown", "/unknown", "/admin/unknown", "/styles.css", "/app.js", "/schema.sql", "/assets/", "/web/dist/index.html"} {
 		w := frontendRequest(h, "GET", target, "", nil)
