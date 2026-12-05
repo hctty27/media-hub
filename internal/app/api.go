@@ -352,6 +352,7 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 		Title       string `json:"title"`
 		Description string `json:"description"`
 		Category    string `json:"category"`
+		CategoryIDs []int64 `json:"category_ids"`
 		Published   bool   `json:"published"`
 		Featured    bool   `json:"featured"`
 	}
@@ -361,12 +362,18 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 	}
 	input.Title = strings.TrimSpace(input.Title)
 	input.Category = strings.TrimSpace(input.Category)
+	if input.CategoryIDs!=nil && !validTaxonomyIDs(input.CategoryIDs) { writeError(w,400,"invalid category selection"); return }
+	if input.CategoryIDs!=nil && input.Category=="" { input.Category="未分类" }
 	if input.Title == "" || len(input.Title) > 180 || len(input.Description) > 3000 || input.Category == "" || len(input.Category) > 48 {
 		writeError(w, http.StatusBadRequest, "title, category or description is invalid")
 		return
 	}
+	ctx:=r.Context()
+	tx,err:=a.db.Begin(ctx)
+	if err!=nil { writeError(w,500,"could not begin resource update"); return }
+	defer tx.Rollback(ctx)
 	var resourceID string
-	err := a.db.QueryRow(r.Context(), `
+	err = tx.QueryRow(ctx, `
 		UPDATE resources
 		SET title=$2, description=$3, category=$4, published=$5, featured=$6,
 		    metadata_locked=true, updated_at=NOW()
@@ -381,6 +388,13 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not update resource")
 		return
 	}
+	if input.CategoryIDs!=nil {
+		if err:=replaceResourceTaxonomy(ctx,tx,resourceID,input.CategoryIDs);err!=nil {
+			if errors.Is(err,errInvalidTaxonomy) { writeError(w,400,err.Error()); return }
+			writeError(w,500,"could not save categories"); return
+		}
+	}
+	if tx.Commit(ctx)!=nil { writeError(w,500,"could not commit resource update"); return }
 	result := map[string]any{"updated": true}
 	if !input.Published {
 		if err := a.purgeThumbnailPrefix(r, resourceID); err != nil {
