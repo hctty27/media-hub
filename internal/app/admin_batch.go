@@ -2,6 +2,8 @@ package app
 
 import (
 	"net/http"
+	"errors"
+	"sort"
 	"regexp"
 	"strings"
 )
@@ -28,10 +30,12 @@ type adminBatchInput struct {
 	Published *bool `json:"published"`
 	Featured *bool `json:"featured"`
 	Category *string `json:"category"`
+	CategoryIDs []int64 `json:"category_ids"`
+	CategoryMode string `json:"category_mode"`
 }
 
 func (in *adminBatchInput) valid() bool {
-	if len(in.IDs)==0 || len(in.IDs)>100 || (in.Published==nil && in.Featured==nil && in.Category==nil) { return false }
+	if len(in.IDs)==0 || len(in.IDs)>100 || (in.Published==nil && in.Featured==nil && in.Category==nil && in.CategoryIDs==nil) { return false }
 	seen := make(map[string]bool, len(in.IDs))
 	for i, id := range in.IDs {
 		id = strings.ToLower(id)
@@ -44,6 +48,11 @@ func (in *adminBatchInput) valid() bool {
 		if c=="" || len(c)>48 { return false }
 		in.Category = &c
 	}
+	if in.CategoryIDs!=nil {
+		if !validTaxonomyIDs(in.CategoryIDs) || in.Category!=nil { return false }
+		if in.CategoryMode!="add" && in.CategoryMode!="remove" && in.CategoryMode!="replace" { return false }
+		if in.CategoryMode!="replace" && len(in.CategoryIDs)==0 { return false }
+	} else if in.CategoryMode!="" { return false }
 	return true
 }
 
@@ -54,7 +63,7 @@ func (a *App) adminBatchResources(w http.ResponseWriter, r *http.Request) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil { writeError(w,500,"could not begin update"); return }
 	defer tx.Rollback(ctx)
-	rows, err := tx.Query(ctx, `SELECT id::text FROM resources WHERE id=ANY($1::text[]::uuid[]) FOR UPDATE`, in.IDs)
+	rows, err := tx.Query(ctx, `SELECT id::text FROM resources WHERE id=ANY($1::text[]::uuid[]) ORDER BY id FOR UPDATE`, in.IDs)
 	if err != nil { writeError(w,500,"could not load resources for update"); return }
 	ids := make([]string,0,len(in.IDs))
 	for rows.Next() {
@@ -72,6 +81,29 @@ func (a *App) adminBatchResources(w http.ResponseWriter, r *http.Request) {
 		WHERE id=ANY($1::text[]::uuid[])`, in.IDs,in.Published,in.Featured,in.Category)
 	if err != nil { writeError(w,500,"could not update resources"); return }
 	if tag.RowsAffected()!=int64(len(in.IDs)) { writeError(w,404,"one or more resources not found"); return }
+	if in.CategoryIDs!=nil {
+		for _,id:=range ids {
+			next:=in.CategoryIDs
+			if in.CategoryMode!="replace" {
+				var current []int64
+				if err:=tx.QueryRow(ctx,`SELECT ARRAY(SELECT category_id FROM resource_categories WHERE resource_id=$1::uuid ORDER BY category_id)`,id).Scan(&current);err!=nil {
+					writeError(w,500,"could not read categories");return
+				}
+				set:=make(map[int64]bool)
+				for _,cid:=range current { set[cid]=true }
+				for _,cid:=range in.CategoryIDs {
+					if in.CategoryMode=="add" { set[cid]=true } else { delete(set,cid) }
+				}
+				next=make([]int64,0,len(set))
+				for cid:=range set { next=append(next,cid) }
+				sort.Slice(next,func(i,j int)bool{return next[i]<next[j]})
+			}
+			if err:=replaceResourceTaxonomy(ctx,tx,id,next);err!=nil {
+				if errors.Is(err,errInvalidTaxonomy) { writeError(w,400,err.Error());return }
+				writeError(w,500,"could not update categories");return
+			}
+		}
+	}
 	if tx.Commit(ctx)!=nil { writeError(w,500,"could not commit update"); return }
 	result := map[string]any{"updated":tag.RowsAffected()}
 	// Unpublishing must invalidate shared edge thumbnails. Purge only this
