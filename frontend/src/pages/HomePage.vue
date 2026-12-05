@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
-import { getCategories, getResources } from "../api/public";
+import { getCategoryTree, getResources } from "../api/public";
 import { useRequest } from "../composables/useRequest";
 import ResourceGrid from "../components/ResourceGrid.vue";
 import SectionHeading from "../components/SectionHeading.vue";
 import RequestState from "../components/RequestState.vue";
 
 const {data:latest,loading,error,reload}=useRequest(signal=>getResources({sort:"new",limit:24},signal));
-const {data:categories,loading:categoryLoading,error:categoryError,reload:reloadCategories}=useRequest(getCategories);
+const {data:categories,loading:categoryLoading,error:categoryError,reload:reloadCategories}=useRequest(getCategoryTree);
 const {data:popularPage,loading:popularLoading,error:popularError,reload:reloadPopular}=useRequest(signal=>getResources({sort:"popular",limit:8},signal));
 // Featured items come from their own query so older featured resources are not lost behind the latest 24.
 const {data:featuredPage,loading:featuredLoading,reload:reloadFeatured}=useRequest(signal=>getResources({featured:true,sort:"new",limit:8},signal));
@@ -19,8 +19,9 @@ const hero=computed(()=>featured.value.find(item=>item.cover_url));
 const heroFailed=ref(false);
 watch(()=>hero.value?.cover_url,()=>{heroFailed.value=false});
 const popular=computed(()=>popularPage.value?.items??[]);
-const failedCategories=ref(new Set<string>());
-function categoryCover(category:string){return items.value.find(item=>item.category===category&&item.cover_url)?.cover_url}
+const failedCategories=ref(new Set<number>());
+const roots=computed(()=>categories.value?.filter(c=>c.level===1)??[]);
+function categoryCover(id:number){const children=new Set(categories.value?.filter(c=>c.parent_id===id).map(c=>c.id));return items.value.find(item=>item.category_ids?.some(cid=>children.has(cid))&&item.cover_url)?.cover_url}
 watch(items,()=>{failedCategories.value=new Set()});
 function loadHome(){
   void reload();
@@ -45,13 +46,13 @@ loadHome();
         </div>
       </section>
     </RequestState>
-    <section v-if="categories?.length" class="public-category-section">
+    <section v-if="roots.length" class="public-category-section">
       <SectionHeading title="按分类探索" link="/search"/>
       <div class="public-category-grid">
-        <RouterLink v-for="category in categories.slice(0,8)" :key="category" class="public-category-tile" :to="{name:'search',query:{category}}">
-          <img v-if="categoryCover(category)&&!failedCategories.has(category)" :src="categoryCover(category)" alt="" loading="lazy" decoding="async" @error="failedCategories.add(category)">
+        <RouterLink v-for="category in roots.slice(0,8)" :key="category.id" class="public-category-tile" :to="{name:'search',query:{category_id:String(category.id)}}">
+          <img v-if="categoryCover(category.id)&&!failedCategories.has(category.id)" :src="categoryCover(category.id)" alt="" loading="lazy" decoding="async" @error="failedCategories.add(category.id)">
           <div class="public-category-tile__shade"></div>
-          <strong>{{category}}</strong><span class="public-category-tile__arrow" aria-hidden="true">↗</span>
+          <strong>{{category.name}}</strong><span class="public-category-tile__arrow" aria-hidden="true">↗</span>
         </RouterLink>
       </div>
     </section>

@@ -1,5 +1,5 @@
 import { apiRequest } from "./client";
-import type { ResourceDetail, ResourcePage } from "../types/resource";
+import type { CategoryNode, ResourceDetail, ResourcePage } from "../types/resource";
 import type { DriveStatus, Performance, ResourceUpdate, SyncStatus } from "../types/admin";
 const base = "/api/admin";
 const post = <T>(path: string, payload: unknown, signal?: AbortSignal) =>
@@ -21,6 +21,12 @@ export const updateResource = (id:string,update:ResourceUpdate,signal?:AbortSign
   apiRequest<{updated:boolean;warning?:string}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});
 
 export const getAdminCategories = (signal?:AbortSignal) => apiRequest<{items:{name:string;count:number}[]}>(base+"/categories",{signal});
-export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category?:string},signal?:AbortSignal) => apiRequest<{updated:number;warning?:string}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
+export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category?:string;category_ids?:number[];category_mode?:'add'|'remove'|'replace'},signal?:AbortSignal) => apiRequest<{updated:number;warning?:string}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
 
 export const renameCategory = (name:string,newName:string,signal?:AbortSignal) => apiRequest<{updated:number;category:string}>(base+"/categories/"+encodeURIComponent(name),{method:"PATCH",body:JSON.stringify({name:newName}),signal});
+
+export type CategoryInput = {name:string;parent_id:number|null;sort_order:number;enabled:boolean};
+export const getCategoryTree = (signal?:AbortSignal) => apiRequest<{items:CategoryNode[]}>(base+"/category-tree",{signal});
+export const createCategory = (input:CategoryInput,signal?:AbortSignal) => post<{id:number}>("/category-tree",input,signal);
+export const updateCategory = (id:number,input:CategoryInput,signal?:AbortSignal) => apiRequest<{updated:boolean}>(base+"/category-tree/"+id,{method:"PATCH",body:JSON.stringify(input),signal});
+export const deleteCategory = (id:number,signal?:AbortSignal) => apiRequest<{deleted:boolean}>(base+"/category-tree/"+id,{method:"DELETE",signal});
