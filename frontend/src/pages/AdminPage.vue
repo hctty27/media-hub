@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted,onUnmounted,ref,computed,watch,nextTick } from "vue";
-import { useRoute,useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import * as api from "../api/admin";
 import { ApiError } from "../api/client";
 import type { DriveStatus,Performance,ResourceUpdate,SyncStatus } from "../types/admin";
@@ -19,7 +19,6 @@ import Pagination from "../components/Pagination.vue";
 import "../styles/admin.css";
 
 const route=useRoute();
-const router=useRouter();
 const tabs=[{id:"overview",label:"总览",icon:"overview"},{id:"resources",label:"资源管理",icon:"resources"},{id:"categories",label:"分类管理",icon:"categories"},{id:"sync",label:"同步管理",icon:"sync"},{id:"drive",label:"数据源",icon:"drive"},{id:"performance",label:"性能监控",icon:"performance"}] as const;
 const tab=computed(()=>tabs.find(t=>t.id===route.query.tab)?.id??"overview");
 const tabTitle=computed(()=>tabs.find(t=>t.id===tab.value)?.label??"总览");
