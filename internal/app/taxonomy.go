@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -141,6 +142,39 @@ func validTaxonomyIDs(ids []int64) bool {
 	return true
 }
 
+var errInvalidTaxonomy = errors.New("select existing enabled second-level categories")
+
+// The caller must hold a row lock on each affected resource. Existing disabled
+// links may be retained, but a disabled category cannot be newly assigned.
+func replaceResourceTaxonomy(ctx context.Context,tx pgx.Tx,id string,ids []int64) error {
+	if !validTaxonomyIDs(ids) { return errInvalidTaxonomy }
+	rows,err:=tx.Query(ctx,`
+		SELECT c.id FROM categories c JOIN categories p ON p.id=c.parent_id
+		WHERE c.id=ANY($1::bigint[]) AND c.level=2
+		AND ((c.enabled AND p.enabled) OR EXISTS (
+			SELECT 1 FROM resource_categories rc WHERE rc.resource_id=$2::uuid AND rc.category_id=c.id
+		))
+		ORDER BY c.id FOR SHARE OF c,p
+	`,ids,id)
+	if err!=nil { return err }
+	count:=0
+	for rows.Next() {
+		var cid int64
+		if err:=rows.Scan(&cid);err!=nil { rows.Close();return err }
+		count++
+	}
+	rowsErr:=rows.Err()
+	rows.Close()
+	if rowsErr!=nil { return rowsErr }
+	if count!=len(ids) { return errInvalidTaxonomy }
+	if _,err=tx.Exec(ctx,`DELETE FROM resource_categories WHERE resource_id=$1::uuid`,id);err!=nil { return err }
+	_,err=tx.Exec(ctx,`
+		INSERT INTO resource_categories(resource_id,category_id)
+		SELECT $1::uuid,unnest($2::bigint[])
+	`,id,ids)
+	return err
+}
+
 func (a *App) adminSetResourceTaxonomy(w http.ResponseWriter,r *http.Request) {
 	id:=r.PathValue("id")
 	var in struct { CategoryIDs []int64 `json:"category_ids"` }
@@ -155,26 +189,11 @@ func (a *App) adminSetResourceTaxonomy(w http.ResponseWriter,r *http.Request) {
 	err=tx.QueryRow(ctx,`SELECT id::text FROM resources WHERE id=$1::uuid FOR UPDATE`,id).Scan(&exists)
 	if errors.Is(err,pgx.ErrNoRows) { writeError(w,404,"resource not found"); return }
 	if err!=nil { writeError(w,500,"could not lock resource"); return }
-	rows,err:=tx.Query(ctx,`
-		SELECT c.id FROM categories c JOIN categories p ON p.id=c.parent_id
-		WHERE c.id=ANY($1::bigint[]) AND c.level=2 AND c.enabled AND p.enabled
-		ORDER BY c.id FOR SHARE OF c,p
-	`,in.CategoryIDs)
-	if err!=nil { writeError(w,500,"could not validate categories"); return }
-	count:=0
-	for rows.Next() { count++ }
-	rowsErr:=rows.Err()
-	rows.Close()
-	if rowsErr!=nil { writeError(w,500,"could not validate categories"); return }
-	if count!=len(in.CategoryIDs) { writeError(w,400,"select existing enabled second-level categories"); return }
-	if _,err=tx.Exec(ctx,`DELETE FROM resource_categories WHERE resource_id=$1::uuid`,id); err!=nil {
-		writeError(w,500,"could not replace categories"); return
+	if err=replaceResourceTaxonomy(ctx,tx,id,in.CategoryIDs);err!=nil {
+		if errors.Is(err,errInvalidTaxonomy) { writeError(w,400,err.Error()); return }
+		writeError(w,500,"could not save categories"); return
 	}
-	if _,err=tx.Exec(ctx,`
-		INSERT INTO resource_categories(resource_id,category_id)
-		SELECT $1::uuid,unnest($2::bigint[])
-	`,id,in.CategoryIDs); err!=nil { writeError(w,500,"could not save categories"); return }
-	if _,err=tx.Exec(ctx,`UPDATE resources SET metadata_locked=true,updated_at=NOW() WHERE id=$1::uuid`,id); err!=nil {
+	if _,err=tx.Exec(ctx,`UPDATE resources SET metadata_locked=true,updated_at=NOW() WHERE id=$1::uuid`,id);err!=nil {
 		writeError(w,500,"could not save categories"); return
 	}
 	if tx.Commit(ctx)!=nil { writeError(w,500,"could not commit categories"); return }
