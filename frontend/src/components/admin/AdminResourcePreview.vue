@@ -48,7 +48,7 @@ onUnmounted(()=>request?.abort());
     <template v-else-if="detail">
       <div class="admin-preview-heading"><h3>{{detail.title}}</h3><span class="admin-state" :class="{published:detail.published}">{{detail.published?'已发布':'未发布'}}</span></div>
       <p v-if="detail.description" class="admin-preview-description">{{detail.description}}</p>
-      <p class="muted">{{detail.category}} · {{detail.asset_count}} 个文件</p>
+      <p class="muted">{{detail.category_names?.join("、")||"未分类"}} · {{detail.asset_count}} 个文件</p>
       <div class="admin-preview-filters" role="group" aria-label="媒体类型">
         <button v-for="option in (['all','image','video'] as const)" :key="option" type="button" class="btn" :aria-pressed="kind===option" @click="kind=option">{{option==='all'?'全部 '+detail.asset_count:option==='image'?'图片 '+detail.image_count:'视频 '+detail.video_count}}</button>
       </div>
