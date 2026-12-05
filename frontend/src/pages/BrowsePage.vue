@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
 import { useRoute,useRouter } from "vue-router";
+import type { LocationQueryRaw } from "vue-router";
 import { getCategoryTree,getResources } from "../api/public";
 import { useRequest } from "../composables/useRequest";
 import type { ResourceSort } from "../types/resource";
@@ -25,7 +26,7 @@ void reloadCategories();
 watch(()=>route.fullPath,reload,{immediate:true});
 function change(values:{category?:string;sort?:string;offset?:number}){
   const {category:nextCategory,...other}=values;
-  const next={...route.query,...other};
+  const next: LocationQueryRaw={...route.query,...other};
   if(nextCategory!==undefined){delete next.category;if(nextCategory)next.category_id=nextCategory;else delete next.category_id}
   if(values.offset===undefined) delete next.offset;
   if(values.sort==="new") delete next.sort;
