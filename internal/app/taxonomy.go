@@ -71,7 +71,7 @@ func taxonomyWriteError(w http.ResponseWriter, err error) {
 	if errors.As(err,&pgErr) {
 		switch pgErr.Code {
 		case "23505": writeError(w,409,"category name already exists in this group"); return
-		case "23503","23514": writeError(w,409,"category hierarchy or existing associations prevent this change"); return
+		case "23001","23503","23514": writeError(w,409,"category hierarchy or existing associations prevent this change"); return
 		}
 	}
 	writeError(w,500,"could not save category")
