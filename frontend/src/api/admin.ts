@@ -21,9 +21,8 @@ export const updateResource = (id:string,update:ResourceUpdate,signal?:AbortSign
   apiRequest<{updated:boolean;warning?:string}>(base+"/resources/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(update),signal});
 
 export const getAdminCategories = (signal?:AbortSignal) => apiRequest<{items:{name:string;count:number}[]}>(base+"/categories",{signal});
-export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category?:string;category_ids?:number[];category_mode?:'add'|'remove'|'replace'},signal?:AbortSignal) => apiRequest<{updated:number;warning?:string}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
+export const batchResources = (ids:string[],update:{published?:boolean;featured?:boolean;category_ids?:number[];category_mode?:'add'|'remove'|'replace'},signal?:AbortSignal) => apiRequest<{updated:number;warning?:string}>(base+"/resources/batch",{method:"PATCH",body:JSON.stringify({ids,...update}),signal});
 
-export const renameCategory = (name:string,newName:string,signal?:AbortSignal) => apiRequest<{updated:number;category:string}>(base+"/categories/"+encodeURIComponent(name),{method:"PATCH",body:JSON.stringify({name:newName}),signal});
 
 export type CategoryInput = {name:string;parent_id:number|null;sort_order:number;enabled:boolean};
 export const getCategoryTree = (signal?:AbortSignal) => apiRequest<{items:CategoryNode[]}>(base+"/category-tree",{signal});
