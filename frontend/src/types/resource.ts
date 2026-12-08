@@ -1,9 +1,20 @@
+export interface CategoryNode {
+  id: number;
+  parent_id: number | null;
+  level: 1 | 2;
+  name: string;
+  sort_order: number;
+  enabled: boolean;
+  count: number;
+}
 export interface ResourceCard {
   id: string;
   slug: string;
   title: string;
   description: string;
   category: string;
+  category_ids?: number[];
+  category_names?: string[];
   featured: boolean;
   published?: boolean;
   views: number;

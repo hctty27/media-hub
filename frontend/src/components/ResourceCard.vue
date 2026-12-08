@@ -20,7 +20,7 @@ const countLabel = computed(() => props.item.video_count > 0 ? props.item.video_
     </div>
     <div class="public-card__body">
       <div class="public-card__title">{{ item.title }}</div>
-      <div class="public-card__meta"><span class="public-card__category">{{ item.category }}</span><span>{{ formatCount(item.views) }} 浏览</span></div>
+      <div class="public-card__meta"><span class="public-card__category">{{ item.category_names?.join("、") || "未分类" }}</span><span>{{ formatCount(item.views) }} 浏览</span></div>
     </div>
   </RouterLink>
 </template>

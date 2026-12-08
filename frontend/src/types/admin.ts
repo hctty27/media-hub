@@ -27,7 +27,7 @@ export interface Performance {
 export interface ResourceUpdate {
   title: string;
   description: string;
-  category: string;
+  category_ids?: number[];
   published: boolean;
   featured: boolean;
 }

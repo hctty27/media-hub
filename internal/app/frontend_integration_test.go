@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -23,7 +24,16 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	source := "integration:"+id
 	_,err=a.db.Exec(ctx,`INSERT INTO resources(id,source_id,slug,title,description,category,published) VALUES($1,$2,$3,$4,$5,$6,true)`,id,source,slug,"测试 <资源>","描述 \"内容\"","测试分类")
 	if err != nil { t.Fatal(err) }
-	defer a.db.Exec(context.Background(),`DELETE FROM resources WHERE id=$1`,id)
+	var root,first,second int64
+	defer func(){
+		_,_=a.db.Exec(context.Background(),`DELETE FROM resources WHERE id=$1`,id)
+		_,_=a.db.Exec(context.Background(),`DELETE FROM categories WHERE id=ANY($1::bigint[])`,[]int64{first,second})
+		_,_=a.db.Exec(context.Background(),`DELETE FROM categories WHERE id=$1`,root)
+	}()
+	if err:=a.db.QueryRow(ctx,`INSERT INTO categories(level,name) VALUES(1,$1) RETURNING id`, "integration-"+id).Scan(&root);err!=nil{t.Fatal(err)}
+	if err:=a.db.QueryRow(ctx,`INSERT INTO categories(level,parent_id,name) VALUES(2,$1,'测试分类') RETURNING id`,root).Scan(&first);err!=nil{t.Fatal(err)}
+	if err:=a.db.QueryRow(ctx,`INSERT INTO categories(level,parent_id,name) VALUES(2,$1,'Batch category') RETURNING id`,root).Scan(&second);err!=nil{t.Fatal(err)}
+	if _,err:=a.db.Exec(ctx,`INSERT INTO resource_categories(resource_id,category_id) VALUES($1,$2)`,id,first);err!=nil{t.Fatal(err)}
 	_,err=a.db.Exec(ctx,`INSERT INTO assets(id,resource_id,drive_file_id,name,mime_type) VALUES($1,$2,$3,'test.jpg','image/jpeg')`,randomUUID(),id,source+":image")
 	if err != nil { t.Fatal(err) }
 	h:=a.Handler()
@@ -72,7 +82,7 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	found:=false
 	for _,item:=range filtered.Items{if item.ID==id{found=true}}
 	if !found||filtered.Total<1{t.Fatal("admin global filter omitted matching resource")}
-	batchBody:=`{"ids":["`+id+`"],"published":false,"category":"Batch category"}`
+	batchBody:=fmt.Sprintf(`{"ids":["%s"],"published":false,"category_ids":[%d],"category_mode":"replace"}`,id,second)
 	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,nil)
 	if w.Code!=401{t.Fatalf("unauthenticated batch: %d",w.Code)}
 	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",`{"ids":["`+id+`","`+randomUUID()+`"],"published":false}`,cookie)
@@ -81,10 +91,18 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	if err:=a.db.QueryRow(ctx,`SELECT published FROM resources WHERE id=$1`,id).Scan(&published);err!=nil||!published{t.Fatal("batch update did not roll back")}
 	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",batchBody,cookie)
 	if w.Code!=200{t.Fatalf("batch update: %d %s",w.Code,w.Body.String())}
-	var dbCategory string
+	var dbCategory int64
 	var dbPublished bool
-	if err:=a.db.QueryRow(ctx,`SELECT category,published FROM resources WHERE id=$1`,id).Scan(&dbCategory,&dbPublished);err!=nil{t.Fatal(err)}
-	if dbCategory!="Batch category"||dbPublished{t.Fatalf("batch persisted unexpected values: category=%q published=%v",dbCategory,dbPublished)}
+	if err:=a.db.QueryRow(ctx,`SELECT rc.category_id,r.published FROM resources r JOIN resource_categories rc ON rc.resource_id=r.id WHERE r.id=$1`,id).Scan(&dbCategory,&dbPublished);err!=nil{t.Fatal(err)}
+	if dbCategory!=second||dbPublished{t.Fatalf("batch persisted unexpected values: category=%d published=%v",dbCategory,dbPublished)}
+	// Stale legacy field must not affect either name filtering or text search.
+	for _,filter:=range []string{"category="+url.QueryEscape("测试分类"),"q="+url.QueryEscape("测试分类")} {
+		var stale struct{Items []ResourceCard;Total int}
+		responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?"+filter,"",cookie),&stale)
+		for _,item:=range stale.Items{if item.ID==id{t.Fatalf("stale category matched %s",filter)}}
+	}
+	w=frontendRequest(h,"PATCH","/api/admin/resources/batch",`{"ids":["`+id+`"],"category":"free text"}`,cookie)
+	if w.Code!=400{t.Fatalf("legacy category batch must be rejected: %d",w.Code)}
 	filtered=struct{Items []ResourceCard;Total int}{}
 	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Batch%20category&kind=image","",cookie),&filtered)
 	found=false
@@ -93,8 +111,11 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 	w=frontendRequest(h,"PATCH","/api/admin/categories/Batch%20category",`{"name":"Renamed category"}`,nil)
 	if w.Code!=401{t.Fatalf("unauthenticated category rename: %d",w.Code)}
 	w=frontendRequest(h,"PATCH","/api/admin/categories/Batch%20category",`{"name":"Renamed category"}`,cookie)
+	if w.Code!=410{t.Fatalf("legacy rename should be retired: %d %s",w.Code,w.Body.String())}
+	w=frontendRequest(h,"PATCH",fmt.Sprintf("/api/admin/category-tree/%d",second),fmt.Sprintf(`{"name":"Renamed category","parent_id":%d}`,root),cookie)
 	if w.Code!=200{t.Fatalf("category rename: %d %s",w.Code,w.Body.String())}
-	if err:=a.db.QueryRow(ctx,`SELECT category FROM resources WHERE id=$1`,id).Scan(&dbCategory);err!=nil||dbCategory!="Renamed category"{t.Fatalf("category rename not persisted: %q %v",dbCategory,err)}
+	var renamed string
+	if err:=a.db.QueryRow(ctx,`SELECT name FROM categories WHERE id=$1`,second).Scan(&renamed);err!=nil||renamed!="Renamed category"{t.Fatalf("category rename not persisted: %q %v",renamed,err)}
 	filtered=struct{Items []ResourceCard;Total int}{}
 	responseJSON(t,frontendRequest(h,"GET","/api/admin/resources?status=unpublished&category=Renamed%20category&kind=image","",cookie),&filtered)
 	found=false
@@ -104,7 +125,7 @@ func TestFrontendPostgreSQLIntegration(t *testing.T) {
 		w=frontendRequest(h,"GET",endpoint,"",cookie)
 		if w.Code!=200 {t.Fatalf("%s: %d %s",endpoint,w.Code,w.Body.String())}
 	}
-	w=frontendRequest(h,"PATCH","/api/admin/resources/"+id,`{"title":"Updated","description":"Updated description","category":"Test","published":false,"featured":false}`,cookie)
+	w=frontendRequest(h,"PATCH","/api/admin/resources/"+id,`{"title":"Updated","description":"Updated description","category_ids":[],"published":false,"featured":false}`,cookie)
 	if w.Code!=200 {t.Fatalf("update: %d %s",w.Code,w.Body.String())}
 	w=frontendRequest(h,"GET","/resources/"+slug,"",nil)
 	if w.Code!=404 || !strings.Contains(w.Body.String(),`id="app"`) || strings.Contains(w.Body.String(),"Updated description") {t.Fatal("unpublished resource page leaks metadata or has wrong status")}

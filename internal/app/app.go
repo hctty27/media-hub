@@ -85,6 +85,13 @@ func (a *App) Handler() http.Handler {
 func (a *App) routes() {
 	a.mux.HandleFunc("GET /api/health", a.health)
 	a.mux.HandleFunc("GET /api/public/categories", a.publicCategories)
+	a.mux.HandleFunc("GET /api/public/category-tree", a.publicTaxonomyList)
+	a.mux.Handle("GET /api/admin/category-tree", a.requireAdmin(http.HandlerFunc(a.adminTaxonomyList)))
+	a.mux.Handle("POST /api/admin/category-tree", a.requireAdmin(http.HandlerFunc(a.adminTaxonomyCreate)))
+	a.mux.Handle("PATCH /api/admin/category-tree/{id}", a.requireAdmin(http.HandlerFunc(a.adminTaxonomyUpdate)))
+	a.mux.Handle("DELETE /api/admin/category-tree/{id}", a.requireAdmin(http.HandlerFunc(a.adminTaxonomyDelete)))
+	a.mux.Handle("GET /api/admin/resources/{id}/categories", a.requireAdmin(http.HandlerFunc(a.adminResourceTaxonomy)))
+	a.mux.Handle("PUT /api/admin/resources/{id}/categories", a.requireAdmin(http.HandlerFunc(a.adminSetResourceTaxonomy)))
 	a.mux.HandleFunc("GET /api/public/resources", a.publicResources)
 	a.mux.HandleFunc("GET /api/public/resources/{slug}", a.publicResource)
 	a.mux.HandleFunc("GET /api/public/assets/{id}/content", a.publicAssetContent)

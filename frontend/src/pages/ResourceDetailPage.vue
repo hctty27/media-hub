@@ -36,16 +36,8 @@ const photoColumns=computed(()=>{
   }
   return columns.map(column=>column.assets);
 });
-const visibleTags=computed(()=>{
-  const category=item.value?.category.trim();
-  const seen=new Set<string>();
-  return (item.value?.tags??[]).filter(tag=>{
-    const value=tag.trim();
-    if(!value||value===category||seen.has(value))return false;
-    seen.add(value);
-    return true;
-  });
-});
+const visibleCategories=computed(()=>(item.value?.category_ids??[]).map((id,i)=>({id,name:item.value?.category_names?.[i]??String(id)})));
+const firstCategory=computed(()=>visibleCategories.value[0]);
 function durationLabel(ms:number){
   if(!ms)return "";
   const seconds=Math.floor(ms/1000),hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60),rest=seconds%60;
@@ -61,7 +53,7 @@ watch(item,async value=>{
   document.querySelector('meta[property="og:title"]')?.setAttribute("content",document.title);
   document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);
   const controller=new AbortController();relatedController=controller;
-  try{const page=await getResources({category:value.category,sort:"popular",limit:7},controller.signal);if(!controller.signal.aborted)related.value=page.items.filter(x=>x.id!==value.id).slice(0,6)}catch{/* Related content is optional. */}
+  try{const page=await getResources({category_id:value.category_ids?.[0],sort:"popular",limit:7},controller.signal);if(!controller.signal.aborted)related.value=page.items.filter(x=>x.id!==value.id).slice(0,6)}catch{/* Related content is optional. */}
 },{immediate:true});
 onScopeDispose(()=>relatedController?.abort());
 </script>
@@ -71,12 +63,12 @@ onScopeDispose(()=>relatedController?.abort());
     <div v-if="loading&&!item" class="public-loading" role="status"><span class="public-loader"></span>正在打开资源…</div>
     <div v-else-if="error" class="public-error" role="alert"><strong>资源暂时无法打开</strong><p>{{error}}</p><button class="public-button public-button--outline" @click="reload">重新加载</button></div>
     <template v-else-if="item">
-      <nav class="public-breadcrumb" aria-label="面包屑"><RouterLink to="/">MP</RouterLink><span>/</span><RouterLink :to="{name:'search',query:{category:item.category}}">{{item.category}}</RouterLink><span>/</span><span>{{item.title}}</span></nav>
+      <nav class="public-breadcrumb" aria-label="面包屑"><RouterLink to="/">MP</RouterLink><span>/</span><RouterLink v-if="firstCategory" :to="{name:'search',query:{category_id:String(firstCategory.id)}}">{{firstCategory.name}}</RouterLink><span v-else>未分类</span><span>/</span><span>{{item.title}}</span></nav>
       <section class="public-detail-hero public-detail-hero--compact">
         <aside class="public-detail-info">
           <h1>{{item.title}}</h1>
           <p v-if="item.description" class="public-detail-info__description">{{item.description}}</p>
-          <div class="public-detail-tags"><RouterLink :to="{name:'search',query:{category:item.category}}">{{item.category}}</RouterLink><span v-for="tag in visibleTags" :key="tag">{{tag}}</span></div>
+          <div class="public-detail-tags"><RouterLink v-for="c in visibleCategories" :key="c.id" :to="{name:'search',query:{category_id:String(c.id)}}">{{c.name}}</RouterLink><span v-if="!visibleCategories.length">未分类</span></div>
           <div class="public-detail-stats"><div><strong>{{item.assets.length}}</strong><span>文件</span></div><div><strong>{{videos.length}}</strong><span>视频</span></div><div><strong>{{images.length}}</strong><span>图片</span></div><div><strong>{{formatCount(item.views)}}</strong><span>浏览</span></div></div>
         </aside>
       </section>
@@ -103,7 +95,7 @@ onScopeDispose(()=>relatedController?.abort());
       </section>
       <div v-if="shown<Math.max(videos.length,images.length)" class="public-load-more"><button class="public-button public-button--outline" @click="shown+=24">加载更多内容 ↓</button></div>
       <section v-if="related.length" class="public-detail-section public-related">
-        <div class="public-detail-section__heading"><div><h2>相似内容</h2></div><RouterLink :to="{name:'search',query:{category:item.category}}">更多同类内容 ↗</RouterLink></div>
+        <div class="public-detail-section__heading"><div><h2>相似内容</h2></div><RouterLink :to="{name:'search',query:{category_id:firstCategory?String(firstCategory.id):undefined}}">更多同类内容 ↗</RouterLink></div>
         <ResourceGrid :items="related" variant="compact"/>
       </section>
     </template>
