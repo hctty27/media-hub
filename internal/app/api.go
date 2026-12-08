@@ -127,7 +127,7 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name ILIKE '%%'||$2||'%%' OR p.name ILIKE '%%'||$2||'%%')))
 		  AND ($5='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $5||'/%%'))
 		  AND (NOT $6::boolean OR r.featured)
-		  AND ($7=0 OR ($7=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.id=$7 OR p.id=$7)))
+		  AND ($7::bigint=0 OR ($7=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.id=$7 OR p.id=$7)))
 		ORDER BY %s, r.id
 		LIMIT $3 OFFSET $4
 	`, resourceSelectColumns+publicCategoryColumns, resourceStatsJoin, order)
@@ -155,7 +155,7 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name ILIKE '%%'||$2||'%%' OR p.name ILIKE '%%'||$2||'%%')))
 	  AND ($3='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $3||'/%'))
 	  AND (NOT $4::boolean OR featured)
-	  AND ($5=0 OR ($5=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.id=$5 OR p.id=$5)))
+	  AND ($5::bigint=0 OR ($5=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.id=$5 OR p.id=$5)))
 	`, category, query, kind, featuredOnly, categoryID).Scan(&total); err != nil { writeError(w, http.StatusInternalServerError, "could not count resources"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
 }
@@ -271,7 +271,7 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 		AND ($2='' OR ($2='未分类' AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND (c.name=$2 OR p.name=$2)))
 		AND ($3='' OR ($3='published' AND r.published) OR ($3='unpublished' AND NOT r.published) OR ($3='featured' AND r.featured))
 		AND ($4='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $4||'/%'))
-		AND ($5=0 OR ($5=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc WHERE rc.resource_id=r.id)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id WHERE rc.resource_id=r.id AND (c.id=$5 OR c.parent_id=$5)))`
+		AND ($5::bigint=0 OR ($5=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc WHERE rc.resource_id=r.id)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id WHERE rc.resource_id=r.id AND (c.id=$5 OR c.parent_id=$5)))`
 	rows, err := a.db.Query(r.Context(), `
 		SELECT `+resourceSelectColumns+adminCategoryColumns+`, r.published
 		FROM resources r `+resourceStatsJoin+`
