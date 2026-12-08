@@ -8,7 +8,7 @@ import AdminResourcePreview from "./AdminResourcePreview.vue";
 const props=defineProps<{item:ResourceCard;busy:boolean;expanded?:boolean;initialMode?:"edit"|"preview";categories?:CategoryNode[];canAdvance?:boolean}>();
 const emit=defineEmits<{save:[id:string,update:ResourceUpdate,advance?:boolean];dirtyChange:[value:boolean];sessionExpired:[]}>();
 function fromItem(x:ResourceCard=props.item):ResourceUpdate {
-  return {title:x.title,description:x.description,category:x.category,category_ids:[...(x.category_ids??[])].sort((a,b)=>a-b),published:!!x.published,featured:x.featured};
+  return {title:x.title,description:x.description,category_ids:[...(x.category_ids??[])].sort((a,b)=>a-b),published:!!x.published,featured:x.featured};
 }
 const form=reactive(fromItem());
 const failed=ref(false);
@@ -16,7 +16,7 @@ const mode=ref<"edit"|"preview">(props.initialMode??"edit");
 watch(()=>props.item,(_next,previous)=>{if(JSON.stringify(form)===JSON.stringify(fromItem(previous))) Object.assign(form,fromItem());failed.value=false});
 const dirty=computed(()=>JSON.stringify(form)!==JSON.stringify(fromItem()));
 watch(dirty,value=>emit("dirtyChange",value),{immediate:true});
-function submit(event:SubmitEvent){emit("save",props.item.id,{...form,title:form.title.trim(),category:form.category.trim(),category_ids:[...(form.category_ids??[])]},(event.submitter as HTMLElement|null)?.dataset.advance==="true")}
+function submit(event:SubmitEvent){emit("save",props.item.id,{...form,title:form.title.trim(),category_ids:[...(form.category_ids??[])]},(event.submitter as HTMLElement|null)?.dataset.advance==="true")}
 </script>
 <template>
   <article class="admin-resource">
