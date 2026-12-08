@@ -1,2 +1,2 @@
-Release design refresh v2 (#30)
-Source: 0bba0d372a6568d6802780b88ac3911fef04c370
+Release hierarchical multi-category resource management (#31)
+Source: 1154f77d8e859e5662da6f36a1517a62355a8e34
