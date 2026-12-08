@@ -52,7 +52,14 @@ type ResourceDetail struct {
 }
 
 func (a *App) publicCategories(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.Query(r.Context(), `SELECT DISTINCT category FROM resources WHERE published=true ORDER BY category`)
+	rows, err := a.db.Query(r.Context(), `SELECT DISTINCT name FROM (
+		SELECT c.name FROM resource_categories rc JOIN resources r ON r.id=rc.resource_id
+		JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id
+		WHERE r.published AND c.enabled AND p.enabled
+		UNION ALL SELECT '未分类' FROM resources r WHERE r.published AND NOT EXISTS (
+			SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id
+			JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)
+	) names ORDER BY name`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load categories")
 		return
@@ -66,6 +73,12 @@ func (a *App) publicCategories(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": categories})
+}
+
+// Legacy single-name response is only a projection of the current category tree.
+func legacyCategoryName(names []string) string {
+	if len(names)==0 { return "未分类" }
+	return names[0]
 }
 
 func taxonomyFilterID(r *http.Request) (int64, bool) {
@@ -110,8 +123,8 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 		SELECT %s
 		FROM resources r %s
 		WHERE r.published=true
-		  AND ($1='' OR r.category=$1)
-		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR r.category ILIKE '%%'||$2||'%%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name ILIKE '%%'||$2||'%%' OR p.name ILIKE '%%'||$2||'%%')))
+		  AND ($1='' OR ($1='未分类' AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name=$1 OR p.name=$1)))
+		  AND ($2='' OR r.title ILIKE '%%'||$2||'%%' OR r.description ILIKE '%%'||$2||'%%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name ILIKE '%%'||$2||'%%' OR p.name ILIKE '%%'||$2||'%%')))
 		  AND ($5='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $5||'/%%'))
 		  AND (NOT $6::boolean OR r.featured)
 		  AND ($7=0 OR ($7=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.id=$7 OR p.id=$7)))
@@ -138,8 +151,8 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 	var total int
 	if err := a.db.QueryRow(r.Context(), `
 		SELECT COUNT(*) FROM resources r
-		WHERE published=true AND ($1='' OR category=$1)
-		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR category ILIKE '%%'||$2||'%%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name ILIKE '%%'||$2||'%%' OR p.name ILIKE '%%'||$2||'%%')))
+		WHERE published=true AND ($1='' OR ($1='未分类' AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name=$1 OR p.name=$1)))
+		  AND ($2='' OR title ILIKE '%%'||$2||'%%' OR description ILIKE '%%'||$2||'%%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.name ILIKE '%%'||$2||'%%' OR p.name ILIKE '%%'||$2||'%%')))
 	  AND ($3='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $3||'/%'))
 	  AND (NOT $4::boolean OR featured)
 	  AND ($5=0 OR ($5=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND c.enabled AND p.enabled AND (c.id=$5 OR p.id=$5)))
@@ -148,7 +161,7 @@ func (a *App) publicResources(w http.ResponseWriter, r *http.Request) {
 }
 
 const resourceSelectColumns = `
-	r.id::text, r.slug, r.title, r.description, r.category, r.featured, r.views, r.created_at,
+	r.id::text, r.slug, r.title, r.description, '未分类'::text, r.featured, r.views, r.created_at,
 	COALESCE(r.cover_asset_id::text, (
 		SELECT a.id::text FROM assets a
 		WHERE a.resource_id=r.id AND (a.mime_type LIKE 'image/%' OR COALESCE(a.thumbnail_link,'') <> '')
@@ -189,6 +202,7 @@ func scanResourceCard(row rowScanner) (ResourceCard, error) {
 		&item.Featured, &item.Views, &item.CreatedAt, &coverID,
 		&item.AssetCount, &item.ImageCount, &item.VideoCount, &item.CategoryIDs, &item.CategoryNames,
 	)
+	if err == nil { item.Category = legacyCategoryName(item.CategoryNames) }
 	if err == nil && coverID != nil && *coverID != "" {
 		item.CoverURL = publicThumbnailURL(item.ID, *coverID)
 	}
@@ -253,8 +267,8 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid resource filter")
 		return
 	}
-	const filters = `WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR r.category ILIKE '%'||$1||'%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND (c.name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%')))
-		AND ($2='' OR r.category=$2)
+	const filters = `WHERE ($1='' OR r.title ILIKE '%'||$1||'%' OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND (c.name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%')))
+		AND ($2='' OR ($2='未分类' AND NOT EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id JOIN categories p ON p.id=c.parent_id WHERE rc.resource_id=r.id AND (c.name=$2 OR p.name=$2)))
 		AND ($3='' OR ($3='published' AND r.published) OR ($3='unpublished' AND NOT r.published) OR ($3='featured' AND r.featured))
 		AND ($4='' OR EXISTS (SELECT 1 FROM assets a WHERE a.resource_id=r.id AND a.mime_type LIKE $4||'/%'))
 		AND ($5=0 OR ($5=-1 AND NOT EXISTS (SELECT 1 FROM resource_categories rc WHERE rc.resource_id=r.id)) OR EXISTS (SELECT 1 FROM resource_categories rc JOIN categories c ON c.id=rc.category_id WHERE rc.resource_id=r.id AND (c.id=$5 OR c.parent_id=$5)))`
@@ -282,6 +296,7 @@ func (a *App) adminResources(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not read admin resources")
 			return
 		}
+		item.Category = legacyCategoryName(item.CategoryNames)
 		if coverID != nil {
 			item.CoverURL = "/api/admin/assets/" + *coverID + "/content?thumbnail=1"
 		}
@@ -313,6 +328,7 @@ func (a *App) adminResourceDetail(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "resource not found")
 		return
 	}
+	card.Category = legacyCategoryName(card.CategoryNames)
 	if coverID != nil && *coverID != "" {
 		card.CoverURL = "/api/admin/assets/" + *coverID + "/content?thumbnail=1"
 	}
@@ -361,10 +377,9 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input.Title = strings.TrimSpace(input.Title)
-	input.Category = strings.TrimSpace(input.Category)
+	if input.CategoryIDs==nil && input.Category!="" { writeError(w,400,"use category_ids to select existing categories"); return }
 	if input.CategoryIDs!=nil && !validTaxonomyIDs(input.CategoryIDs) { writeError(w,400,"invalid category selection"); return }
-	if input.CategoryIDs!=nil && input.Category=="" { input.Category="未分类" }
-	if input.Title == "" || len(input.Title) > 180 || len(input.Description) > 3000 || input.Category == "" || len(input.Category) > 48 {
+	if input.Title == "" || len(input.Title) > 180 || len(input.Description) > 3000 {
 		writeError(w, http.StatusBadRequest, "title, category or description is invalid")
 		return
 	}
@@ -375,11 +390,11 @@ func (a *App) adminUpdateResource(w http.ResponseWriter, r *http.Request) {
 	var resourceID string
 	err = tx.QueryRow(ctx, `
 		UPDATE resources
-		SET title=$2, description=$3, category=$4, published=$5, featured=$6,
+		SET title=$2, description=$3, published=$4, featured=$5,
 		    metadata_locked=true, updated_at=NOW()
 		WHERE id=$1::uuid
 		RETURNING id::text
-	`, r.PathValue("id"), input.Title, input.Description, input.Category, input.Published, input.Featured).Scan(&resourceID)
+	`, r.PathValue("id"), input.Title, input.Description, input.Published, input.Featured).Scan(&resourceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "resource not found")
 		return
