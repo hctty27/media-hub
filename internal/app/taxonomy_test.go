@@ -29,7 +29,7 @@ func TestTaxonomyPostgreSQLIntegration(t *testing.T) {
 	defer a.Close()
 	h:=a.Handler()
 	resource:=randomUUID()
-	_,err=a.db.Exec(ctx,`INSERT INTO resources(id,source_id,slug,title,published) VALUES($1,$2,$2,'Taxonomy test',true)`,resource,"taxonomy-"+resource)
+	_,err=a.db.Exec(ctx,`INSERT INTO resources(id,source_id,slug,title,category,published) VALUES($1,$2,$2,'Taxonomy test','obsolete-fixture-category',true)`,resource,"taxonomy-"+resource)
 	if err!=nil {t.Fatal(err)}
 	var root,leaf,leaf2 int64
 	defer func(){
@@ -76,6 +76,11 @@ func TestTaxonomyPostgreSQLIntegration(t *testing.T) {
 		if list.Total!=1||len(list.Items)!=1||list.Items[0].ID!=resource||len(list.Items[0].CategoryIDs)!=2{
 			t.Fatalf("category filter %d duplicated or missed resource: %+v",category,list)
 		}
+	}
+	for _,filter:=range []string{"category=obsolete-fixture-category","q=obsolete-fixture-category"} {
+		var stale struct{Items []ResourceCard;Total int}
+		responseJSON(t,frontendRequest(h,"GET","/api/public/resources?"+filter,"",nil),&stale)
+		if stale.Total!=0 {t.Fatalf("stale legacy category matched public %s",filter)}
 	}
 	var tree struct{Items []taxonomyCategory}
 	responseJSON(t,frontendRequest(h,"GET","/api/public/category-tree","",nil),&tree)
