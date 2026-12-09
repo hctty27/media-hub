@@ -260,3 +260,41 @@
   .admin-v2 .admin-editor-actions .btn:last-child{grid-column:1/-1}
   .admin-v2 .admin-resource-navigation .btn,.admin-v2 .admin-category-chips .btn{min-height:44px}
 }
+
+/* MP admin refresh: keep theme switching and existing layout breakpoints. */
+.admin-v2.admin-v2{
+  --mp-admin-radius:8px;
+  --mp-admin-focus:#b52b43;
+  --radius:var(--mp-admin-radius);
+  --focus-ring:var(--mp-admin-focus);
+}
+.admin-v2.admin-v2[data-theme="dark"]{
+  --bg:#121212;--panel:#181818;--panel2:#222222;--line:#343434;
+  --text:#f7f7f7;--muted:#b3b3b3;--mp-admin-focus:#f0aab6;
+}
+@media(prefers-color-scheme:dark){
+  .admin-v2.admin-v2[data-theme="system"]{
+    --bg:#121212;--panel:#181818;--panel2:#222222;--line:#343434;
+    --text:#f7f7f7;--muted:#b3b3b3;--mp-admin-focus:#f0aab6;
+  }
+}
+.admin-v2.admin-v2 .admin-topline{background:var(--panel);backdrop-filter:none}
+.admin-v2.admin-v2 .admin-nav a.active{box-shadow:inset 3px 0 0 var(--accent);font-weight:700}
+.admin-v2.admin-v2 .btn-primary{background:#b52b43;border-color:#b52b43;color:#fff}
+.admin-v2.admin-v2 .btn-primary:hover:not(:disabled){background:#a8213b;border-color:#a8213b;color:#fff}
+.admin-v2 .admin-metric{box-shadow:none}
+.admin-v2 .admin-metric:hover{transform:none}
+.admin-v2 .admin-card,.admin-v2 .admin-metric,.admin-v2 .admin-gallery-item{border-radius:var(--mp-admin-radius)}
+.admin-v2 .admin-metric strong{font-weight:700}
+.admin-v2 .admin-view-switch button[aria-pressed=true],.admin-v2 .admin-status-tabs button[aria-pressed=true]{font-weight:700;outline:1px solid var(--mp-admin-focus);outline-offset:-1px}
+.admin-v2 .admin-table th,.admin-v2 .admin-table td{vertical-align:middle}
+.admin-v2 .admin-table td:nth-child(3){overflow-wrap:anywhere}
+.admin-v2 .admin-login-card h1,.admin-v2 .admin-heading h1{letter-spacing:0;font-weight:700}
+@media(max-width:850px){
+  .admin-v2 .admin-search input,.admin-v2 .admin-search .btn,.admin-v2 .admin-filters select,.admin-v2 .admin-status-tabs .btn{min-height:44px}
+  .admin-v2 .admin-search input,.admin-v2 .admin-filters select{font-size:16px}
+  .admin-v2 .admin-filters select{max-width:100%;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .admin-v2 *{scroll-behavior:auto!important;transition:none!important}
+}
