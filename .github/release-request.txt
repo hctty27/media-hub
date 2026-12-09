@@ -1,2 +1,2 @@
-Release hierarchical multi-category resource management (#31)
-Source: 1154f77d8e859e5662da6f36a1517a62355a8e34
+Release MP interface refresh (#32)
+Source: 696cac4ea916e631ecf85581ef7087e9d9fae29d
