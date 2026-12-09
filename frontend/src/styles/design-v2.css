@@ -48,3 +48,77 @@
 
 /* 5. Cards: titles wrap to two lines */
 .public-shell .public-card__title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;line-height:1.4}
+
+/* MP design refresh — content-first neutral surfaces and the existing brand.
+   Tokens are adapted from GetDesign's Spotify DESIGN.md; no external fonts. */
+.public-shell,.age-gate{
+  --mp-canvas:#121212;
+  --mp-surface:#181818;
+  --mp-raised:#222222;
+  --mp-border:#343434;
+  --mp-ink:#f7f7f7;
+  --mp-secondary:#b3b3b3;
+  --mp-accent:#b52b43;
+  --mp-accent-hover:#a8213b;
+  --mp-accent-text:#f0aab6;
+  --mp-radius:8px;
+  --mp-pill:999px;
+  --mp-gap:12px;
+  --p-bg:var(--mp-canvas);
+  --p-panel:var(--mp-surface);
+  --p-panel-2:var(--mp-raised);
+  --p-line:var(--mp-border);
+  --p-text:var(--mp-ink);
+  --p-muted:var(--mp-secondary);
+  --p-soft:var(--mp-secondary);
+  --p-accent:var(--mp-accent);
+  --p-accent-strong:var(--mp-accent-text);
+}
+.public-shell{background:var(--mp-canvas);color:var(--mp-ink);--p-content-gap:24px}
+.public-shell .public-header{background:var(--mp-canvas);border-bottom-color:var(--mp-border);backdrop-filter:none}
+.public-shell .public-nav a{color:var(--mp-secondary);font-weight:600}
+.public-shell .public-nav a.is-active,.public-shell .public-nav a:hover{color:var(--mp-ink)}
+.public-shell .public-header-search{background:var(--mp-raised);border-color:var(--mp-border);border-radius:var(--mp-pill);color:var(--mp-secondary)}
+.public-shell .public-header-search input{padding:0;font-size:14px}
+.public-shell .public-header-search input::placeholder{color:var(--mp-secondary)}
+.public-shell .public-header-search-submit{color:var(--mp-accent-text);font-weight:600}
+.public-shell .public-header-search:focus-within{border-color:var(--mp-accent-text)}
+.public-shell .public-button,.age-gate .public-button{border-radius:var(--mp-pill);font-weight:650}
+.public-shell .public-button--accent,.age-gate .public-button--accent{background:var(--mp-accent);border-color:var(--mp-accent);color:#fff;box-shadow:none}
+.public-shell .public-button--accent:hover,.age-gate .public-button--accent:hover{background:var(--mp-accent-hover);border-color:var(--mp-accent-hover);color:#fff}
+.public-shell .public-hero{border-color:var(--mp-border);border-radius:var(--mp-radius)}
+.public-shell .public-hero h1{font-family:inherit;font-weight:700;letter-spacing:0}
+.public-shell .public-hero h1 em{font-weight:700}
+.public-shell .public-hero__content>p{color:var(--mp-secondary);font-size:14px}
+.public-shell .public-section-heading h2,.public-shell .public-detail-section__heading h2{color:var(--mp-ink);font-weight:700}
+.public-shell .public-section-heading__link,.public-shell .public-clear-filter,.public-shell .public-results-query{color:var(--mp-accent-text)}
+.public-shell .public-card,.public-shell .public-filter-panel,.public-shell .public-detail-info,.public-shell .public-photo-card,.public-shell .public-video-card{background:var(--mp-surface);border-color:var(--mp-border);border-radius:var(--mp-radius)}
+.public-shell .public-card:hover{border-color:var(--mp-secondary);box-shadow:none;transform:none}
+.public-shell .public-card:hover .public-card__poster>img{transform:none;filter:none}
+.public-shell .public-card__title{color:var(--mp-ink);font-weight:650}
+.public-shell .public-card__meta,.public-shell .public-card__category,.public-shell .public-detail-info__description,.public-shell .public-detail-stats span,.public-shell .public-results-bar,.public-shell .public-pagination>span,.public-shell .public-footer p,.public-shell .public-footer__copy,.public-shell .public-photo-card>span,.public-shell .public-video-card__caption,.public-shell .public-video-card__caption span{color:var(--mp-secondary)}
+.public-shell .public-filter-chip,.public-shell .public-sort select{background:var(--mp-raised);border-color:var(--mp-border);color:var(--mp-ink);border-radius:var(--mp-pill)}
+.public-shell .public-filter-chip:hover,.public-shell .public-filter-chip.active{border-color:var(--mp-accent-text);background:var(--mp-raised);color:var(--mp-accent-text)}
+.public-shell .public-filter-chip.active{font-weight:700;box-shadow:inset 0 0 0 1px var(--mp-accent-text)}
+.public-shell .public-detail-tags>*{color:var(--mp-secondary);border-color:var(--mp-border);background:var(--mp-raised)}
+.public-shell .public-detail-tags>*:first-child{color:var(--mp-accent-text);border-color:var(--mp-border);background:var(--mp-raised)}
+.public-shell .public-footer{border-color:var(--mp-border)}
+.public-shell .public-card__meta,.public-shell .public-photo-card>span,.public-shell .public-video-card__caption{font-size:12px}
+.age-gate{background:var(--mp-canvas);color:var(--mp-ink)}
+.age-gate__grain{display:none}
+.age-gate__card{background:var(--mp-surface);border-color:var(--mp-border);border-radius:12px;box-shadow:0 8px 24px #0006;backdrop-filter:none}
+.age-gate h1{font-family:inherit;font-size:clamp(28px,5vw,36px);font-weight:700;letter-spacing:0}
+.age-gate__description,.age-gate__notice,.age-gate__footer,.age-gate .public-button--quiet{color:var(--mp-secondary)}
+.age-gate__rule span{background:var(--mp-border)}
+.age-gate__rule b,.age-gate__eyebrow,.age-gate h1 em{color:var(--mp-accent-text)}
+@media(max-width:760px){
+  .public-shell{--p-content-gap:20px}
+  .public-shell .public-mobile-search-panel{background:var(--mp-surface);border-color:var(--mp-border)}
+  .public-shell .public-mobile-search-panel input{background:var(--mp-raised);border-color:var(--mp-border);border-radius:var(--mp-pill)}
+  .public-shell .public-icon-button{background:var(--mp-raised);border-color:var(--mp-border);border-radius:50%;color:var(--mp-ink)}
+  .public-shell .public-icon-button[aria-expanded="true"]{background:var(--mp-accent);border-color:var(--mp-accent)}
+  .public-shell .public-card__meta{font-size:11px}
+  .public-shell .public-filter-panel__top{flex-wrap:wrap}
+  .public-shell .public-sort{max-width:100%}
+  .age-gate__card{padding:24px 20px}
+}
